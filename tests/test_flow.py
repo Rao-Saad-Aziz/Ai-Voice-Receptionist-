@@ -121,3 +121,34 @@ def test_business_settings_update(monkeypatch):
     monkeypatch.setattr(ai, "next_turn", fake_turn("19:00"))
     evening = client.post(f"/api/call/{started['call_id']}/text", json={"text": "7pm"}).json()
     assert evening["booked"]
+
+
+def test_change_staff_password():
+    client = TestClient(main.app)
+    assert client.post("/api/staff/login", json={"username": "staff", "password": "pw"}).status_code == 200
+
+    assert client.put("/api/staff/password", json={
+        "current_password": "wrong",
+        "new_password": "newpass123",
+        "confirm_password": "newpass123",
+    }).status_code == 400
+
+    assert client.put("/api/staff/password", json={
+        "current_password": "pw",
+        "new_password": "newpass123",
+        "confirm_password": "other",
+    }).status_code == 422
+
+    assert client.put("/api/staff/password", json={
+        "current_password": "pw",
+        "new_password": "newpass123",
+        "confirm_password": "newpass123",
+    }).status_code == 200
+
+    # Session stays valid after password change
+    assert client.get("/api/settings").status_code == 200
+
+    # Old password no longer works, new password works
+    assert client.post("/api/staff/logout").status_code == 200
+    assert client.post("/api/staff/login", json={"username": "staff", "password": "pw"}).status_code == 401
+    assert client.post("/api/staff/login", json={"username": "staff", "password": "newpass123"}).status_code == 200

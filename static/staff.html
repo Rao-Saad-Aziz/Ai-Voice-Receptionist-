@@ -576,6 +576,29 @@
         <button class="btn" id="save-settings" type="submit">Save Settings</button>
       </div>
     </form>
+
+    <form class="card settings-card" id="password-form" style="margin-top: 18px;">
+      <h2>Staff Login Password</h2>
+      <p>Update the password used by staff to sign in to this dashboard.</p>
+      <div class="form-grid">
+        <div class="form-field full">
+          <label for="pwd-current">Current Password</label>
+          <input id="pwd-current" type="password" autocomplete="current-password" required placeholder="Enter current password">
+        </div>
+        <div class="form-field">
+          <label for="pwd-new">New Password</label>
+          <input id="pwd-new" type="password" minlength="4" maxlength="200" autocomplete="new-password" required placeholder="At least 4 characters">
+        </div>
+        <div class="form-field">
+          <label for="pwd-confirm">Confirm New Password</label>
+          <input id="pwd-confirm" type="password" minlength="4" maxlength="200" autocomplete="new-password" required placeholder="Repeat new password">
+        </div>
+      </div>
+      <div class="form-footer">
+        <span class="save-msg" id="pwd-msg" aria-live="polite"></span>
+        <button class="btn" id="save-pwd" type="submit">Update Password</button>
+      </div>
+    </form>
   </section>
 </main>
 
@@ -749,6 +772,61 @@ $("settings-form").addEventListener("submit", async (e) => {
   } finally {
     btn.disabled = false;
     btn.textContent = "Save Settings";
+  }
+});
+
+$("password-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = $("pwd-msg");
+  const btn = $("save-pwd");
+  msg.textContent = "";
+  msg.className = "save-msg";
+
+  const currentPassword = $("pwd-current").value;
+  const newPassword = $("pwd-new").value;
+  const confirmPassword = $("pwd-confirm").value;
+
+  if (newPassword !== confirmPassword) {
+    msg.textContent = "New passwords do not match.";
+    msg.className = "save-msg err";
+    return;
+  }
+  if (newPassword.length < 4) {
+    msg.textContent = "New password must be at least 4 characters.";
+    msg.className = "save-msg err";
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = "Updating...";
+  try {
+    const res = await apiFetch("/api/staff/password", {
+      method: "PUT",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        current_password: currentPassword,
+        new_password: newPassword,
+        confirm_password: confirmPassword,
+      }),
+    });
+    if (!res) return;
+    if (res.ok) {
+      $("pwd-current").value = "";
+      $("pwd-new").value = "";
+      $("pwd-confirm").value = "";
+      msg.textContent = "Password updated!";
+      msg.className = "save-msg ok";
+    } else {
+      const err = await res.json().catch(() => ({}));
+      msg.textContent = err.detail || "Could not update password.";
+      msg.className = "save-msg err";
+    }
+  } catch {
+    msg.textContent = "Network error while updating password.";
+    msg.className = "save-msg err";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Update Password";
   }
 });
 

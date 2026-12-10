@@ -1,5 +1,7 @@
 """SQLite store: calls, messages aur bookings."""
+import hashlib
 import json
+import secrets
 import sqlite3
 from contextlib import contextmanager
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -127,3 +129,25 @@ def get_tz(tz_name: str | None = None) -> ZoneInfo:
         return ZoneInfo(name)
     except ZoneInfoNotFoundError:
         return config.TZ
+
+
+def hash_password(password: str) -> str:
+    salt = secrets.token_hex(16)
+    digest = hashlib.scrypt(password.encode(), salt=salt.encode(), n=16384, r=8, p=1).hex()
+    return f"scrypt${salt}${digest}"
+
+
+def verify_staff_password(password: str) -> bool:
+    stored = get_settings().get("staff_password_hash")
+    if stored:
+        try:
+            _, salt, expected = stored.split("$", 2)
+        except ValueError:
+            return False
+        digest = hashlib.scrypt(password.encode(), salt=salt.encode(), n=16384, r=8, p=1).hex()
+        return secrets.compare_digest(digest, expected)
+    return bool(config.STAFF_PASSWORD and secrets.compare_digest(password.encode(), config.STAFF_PASSWORD.encode()))
+
+
+def staff_secret_version() -> str:
+    return get_settings().get("staff_password_hash") or config.STAFF_PASSWORD

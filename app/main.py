@@ -40,6 +40,18 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=200)
 
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=200)
+    new_password: str = Field(min_length=4, max_length=200)
+    confirm_password: str = Field(min_length=1, max_length=200)
+
+    @model_validator(mode="after")
+    def passwords_match(self):
+        if self.new_password != self.confirm_password:
+            raise ValueError("New passwords do not match")
+        return self
+
+
 class BusinessSettings(BaseModel):
     business_name: str = Field(min_length=1, max_length=120)
     services: str = Field(min_length=1, max_length=500)
@@ -83,14 +95,13 @@ def active_call(call_id: str):
 
 
 def _session_key() -> bytes:
-    return hashlib.sha256(f"voicedesk:{config.STAFF_PASSWORD}".encode()).digest()
+    return hashlib.sha256(f"voicedesk:{db.staff_secret_version()}".encode()).digest()
 
 
 def _verify_credentials(username: str, password: str) -> bool:
     return bool(
-        config.STAFF_PASSWORD
-        and secrets.compare_digest(username.encode(), b"staff")
-        and secrets.compare_digest(password.encode(), config.STAFF_PASSWORD.encode())
+        secrets.compare_digest(username.encode(), b"staff")
+        and db.verify_staff_password(password)
     )
 
 
@@ -101,7 +112,7 @@ def _make_session_token() -> str:
 
 
 def _verify_session_token(token: str | None) -> bool:
-    if not token or not config.STAFF_PASSWORD or "." not in token:
+    if not token or not db.staff_secret_version() or "." not in token:
         return False
     exp_str, sig = token.split(".", 1)
     if not exp_str.isdigit() or int(exp_str) <= int(time.time()):
@@ -229,6 +240,22 @@ def get_business_settings():
 def update_business_settings(body: BusinessSettings):
     db.save_settings(body.model_dump())
     return db.get_business_settings()
+
+
+@app.put("/api/staff/password", dependencies=[Depends(staff_only)])
+def change_staff_password(body: ChangePasswordRequest, response: Response):
+    if not _verify_credentials("staff", body.current_password):
+        raise HTTPException(400, "Current password is incorrect")
+    db.save_settings({"staff_password_hash": db.hash_password(body.new_password)})
+    response.set_cookie(
+        key=SESSION_COOKIE,
+        value=_make_session_token(),
+        httponly=True,
+        samesite="lax",
+        max_age=SESSION_TTL,
+        path="/",
+    )
+    return {"ok": True}
 
 
 @app.get("/api/calls", dependencies=[Depends(staff_only)])
