@@ -4,4 +4,7 @@ python-multipart
 python-dotenv
 groq
 edge-tts
+# Local TTS (TTS_ENGINE=piper). onnxruntime bhi install karta hai (~50 MB).
+# Sirf edge-tts use karna ho to ye line hata sakte hain.
+piper-tts>=1.2
 tzdata

@@ -163,7 +163,8 @@ async def respond(call_id, heard):
     except Exception:
         log.exception("LLM turn failed")
         raise HTTPException(502, "AI service error. Server terminal check karein.")
-    return {**result, "heard": heard, "audio": await voice(result["reply"])}
+    return {**result, "heard": heard, "audio": await voice(result["reply"]),
+            "audio_mime": ai.audio_mime()}
 
 
 @app.get("/")
@@ -180,7 +181,8 @@ async def start_call():
     db.create_call(call_id, now())
     db.add_message(call_id, "assistant", greeting)
     return {"call_id": call_id, "reply": greeting,
-            "audio": await voice(greeting), "lang": lang}
+            "audio": await voice(greeting), "lang": lang,
+            "audio_mime": ai.audio_mime()}
 
 
 @app.post("/api/call/{call_id}/audio")

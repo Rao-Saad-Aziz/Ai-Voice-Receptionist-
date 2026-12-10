@@ -157,11 +157,11 @@ Fix: `db.connect()` ab har thread ka apna connection reuse karta hai (mutable gl
 
 | # | Fix | Effort | Status |
 |---|---|---|---|
-| 1 | **TTS provider swap → Piper (local, CPU)** | 2–3 h | pending (TTS ab bhi 65–75%) |
+| 1 | **TTS engine swap → Piper (local, CPU) + `TTS_ENGINE` flag** | 2–3 h | ✅ **done — 1 612 ms → 459 ms (en), 746 ms (ur)** |
 | 2 | Thread-local SQLite connection + WAL + `synchronous=NORMAL` | 10 lines | ✅ **done — 110 ms → 0.1 ms per write** |
 | 3 | TTS cache repeated phrases (greeting, booking replies) | 10 lines | ✅ **done — 1 644 ms → 1.1 ms** |
 | 4 | Fixed phrases startup par pre-render (cold start zero) | 1 h | pending |
-| 5 | TTS ko request ke andar na karein — text turant, audio alag endpoint | ~2 h | pending |
+| 5 | TTS ko request ke andar na karein — text turant, audio alag endpoint | ~2 h | pending (ab TTS sasta hai) |
 | 6 | Turn ke 2–3 DB writes ko ek transaction mein | 30 min | pending (ab cost ~0) |
 | 7 | Recent turns `history[-12:]` → `[-8:]` | 10 min | pending |
 | 8 | Deploy region Groq ke qareeb (US) + persistent disk | 1–2 h | pending |
@@ -181,7 +181,32 @@ Fix: `db.connect()` ab har thread ka apna connection reuse karta hai (mutable gl
 | Login | 97 ms | 101 ms |
 | GET `/api/calls` | 5.1 ms | 5.9 ms |
 
-Baqi bacha hua latency **sirf edge-tts** hai — jo reply pehli dafa bola jata hai us par ~1.6 s lagta hai. Isi liye Piper (#1) ab sab se bara pending item hai.
+Baqi bacha hua latency **sirf TTS** hai. `TTS_ENGINE=piper` (local) ne ise niche la diya hai; `edge` default hai kyunki uske liye koi model download nahi chahiye.
+
+### 5.0.1 Piper implemented — same-session TTS comparison
+
+`app/ai.py` mein `speak()` ab engine switch karta hai (`config.TTS_ENGINE`), `main.voice()` ka cache dono par kaam karta hai, aur API `audio_mime` bhejti hai taake browser WAV bajaye.
+
+| Text | edge-tts | piper (same machine, ~56% loaded, 2 cores) |
+|---|---|---|
+| `"Sure, may I have your name?"` | 1 612 ms | **459 ms** |
+| `"Your appointment is booked for tomorrow at 10:00. Anything else?"` | 1 753 ms | **1 255 ms** |
+| Urdu (آپ کی اپائنٹمنٹ…) | ~1 650 ms | **746 ms** |
+| Cached phrase (second time) | — | **0.8 ms** |
+
+Machine caveat: ye box 2 cores / 4 threads ka hai aur benchmark ke waqt load 56% tha. Khaali machine par wahi 27-char jumla **171 ms** mein bana tha, is liye 4+ core deploy par numbers behtar honge. Piper CPU par chalta hai — har concurrent call ek core jaisa hissa leti hai.
+
+Verified: English + Urdu dono voices WAV (22 050 Hz, 16-bit mono) dete hain, browser `<audio>` bajata hai; model load ek dafa (~1.2 s idle / ~3.5 s loaded) hota hai, har turn par nahi.
+
+### 5.0.2 End-to-end with piper (same benchmark)
+
+| Measurement | edge | piper |
+|---|---|---|
+| Call start (cached greeting) | 17.8 ms | 43.6 ms *(pehli dafa: ~1.6 s + model load)* |
+| Text turn (naya reply) | 2 603 ms | **1 618 ms** |
+| Audio turn (cached reply) | 881 ms | **1 067 ms** |
+| STT | 371 ms | 573 ms *(machine load)* |
+
 
 > **Correction (measured after this report):** reply chhota karne se TTS **kam nahi** hota — edge-tts ka overhead text ki lambai se azaad, fixed hai (`"Yes."` = 4 chars bhi 1 659 ms leta hai, 92 chars 1 771 ms). Length kam karne ka faida sirf audio playtime mein hai, latency mein nahi.
 

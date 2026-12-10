@@ -544,7 +544,7 @@ function play(data) {
   return new Promise(done => {
     const finish = () => { mood(""); done(); };
     if (data.audio) {
-      player = new Audio("data:audio/mp3;base64," + data.audio);
+      player = new Audio(`data:${data.audio_mime || "audio/mpeg"};base64,${data.audio}`);
       player.onended = player.onerror = player.onpause = finish;
       player.play().catch(finish);
     } else {

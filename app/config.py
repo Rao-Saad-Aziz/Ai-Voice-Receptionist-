@@ -1,9 +1,12 @@
 import os
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 
 load_dotenv()
+
+ROOT = Path(__file__).resolve().parent.parent
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 LLM_MODEL = os.getenv("LLM_MODEL", "openai/gpt-oss-20b")
@@ -23,9 +26,22 @@ TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
 TTS_VOICES = {"en": "en-US-AriaNeural", "ur": "ur-PK-UzmaNeural"}
 TTS_VOICE = TTS_VOICES.get(CALL_LANGUAGE, "en-US-AriaNeural")
 
+# TTS engine: "edge" (online, slow ~1.6s) ya "piper" (local CPU, ~0.17s).
+# Piper models scripts/download_voices.py se voices/ mein aate hain.
+TTS_ENGINE = os.getenv("TTS_ENGINE", "edge").strip().lower()
+VOICES_DIR = Path(os.getenv("PIPER_VOICES_DIR") or ROOT / "voices")
+PIPER_VOICES = {
+    "en": os.getenv("PIPER_VOICE_EN", str(VOICES_DIR / "en_US-lessac-medium.onnx")),
+    "ur": os.getenv("PIPER_VOICE_UR", str(VOICES_DIR / "ur_PK-aegis_female-medium.onnx")),
+}
+
 
 def tts_voice_for(lang: str | None = None) -> str:
     return TTS_VOICES.get(lang or CALL_LANGUAGE, "en-US-AriaNeural")
+
+
+def piper_voice_for(lang: str | None = None) -> str:
+    return PIPER_VOICES.get(lang or CALL_LANGUAGE, PIPER_VOICES["en"])
 
 
 def greeting_for(business_name: str, lang: str | None = None) -> str:

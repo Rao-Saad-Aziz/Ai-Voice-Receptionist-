@@ -116,7 +116,7 @@ def local_bench() -> None:
     for _ in range(3):
         ms, audio = timed(asyncio.run, ai.speak("Hello, thank you for calling City Care Clinic."))
         tts.append(ms)
-    results["tts: edge-tts speak (1 short sentence)"] = stats(tts)
+    results[f"tts: ai.speak ({config.TTS_ENGINE}, 1 short sentence)"] = stats(tts)
 
     phrase = "Thank you, your appointment is confirmed."
     first_ms, _ = timed(asyncio.run, main.voice(phrase))

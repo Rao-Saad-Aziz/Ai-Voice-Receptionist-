@@ -1,8 +1,12 @@
-"""Teen AI services: STT (Groq Whisper), LLM (Groq), TTS (edge-tts)."""
+"""Teen AI services: STT (Groq Whisper), LLM (Groq), TTS (edge-tts ya local Piper)."""
+import asyncio
 import base64
+import io
 import json
+import wave
 from datetime import datetime
 from functools import lru_cache
+from pathlib import Path
 
 import edge_tts
 from groq import BadRequestError, Groq
@@ -102,10 +106,50 @@ def summarize(history):
     ], "summary", SUMMARY_SCHEMA)["summary"]
 
 
+@lru_cache(maxsize=4)
+def _piper_voice(model_path: str):
+    """Piper model ek dafa load hota hai (startup ~1.2s, har turn par nahi)."""
+    try:
+        from piper_tts import PiperVoice
+    except ImportError:
+        try:
+            from piper import PiperVoice
+        except ImportError as exc:
+            raise RuntimeError("piper-tts install nahi hai: pip install piper-tts") from exc
+    return PiperVoice.load(model_path)
+
+
+def _piper_speak(text: str, model_path: str) -> bytes:
+    """Piper raw 16-bit PCM deta hai, browser ke liye WAV header laga dete hain."""
+    voice = _piper_voice(model_path)
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(voice.config.sample_rate)
+        for chunk in voice.synthesize(text):
+            wav.writeframes(chunk.audio_int16_bytes)
+    return buffer.getvalue()
+
+
+def audio_mime() -> str:
+    """Frontend data-URI ke liye mime type."""
+    return "audio/wav" if config.TTS_ENGINE == "piper" else "audio/mpeg"
+
+
 async def speak(text: str) -> str:
-    """Text -> base64 MP3."""
+    """Text -> base64 audio (piper: WAV, edge: MP3)."""
+    lang = db.get_business_settings()["call_language"]
+    if config.TTS_ENGINE == "piper":
+        model_path = config.piper_voice_for(lang)
+        if not Path(model_path).exists():
+            raise RuntimeError(f"Piper voice nahi mili: {model_path}. "
+                               "scripts/download_voices.py chalayein.")
+        # CPU-bound hai, is liye event loop block na ho.
+        audio = await asyncio.to_thread(_piper_speak, text, model_path)
+        return base64.b64encode(audio).decode()
     audio = bytearray()
-    voice_name = config.tts_voice_for(db.get_business_settings()["call_language"])
+    voice_name = config.tts_voice_for(lang)
     async for chunk in edge_tts.Communicate(text, voice_name).stream():
         if chunk["type"] == "audio":
             audio.extend(chunk["data"])
