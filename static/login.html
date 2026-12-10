@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cortex VoiceDesk — Staff Login</title>
+<link rel="stylesheet" href="/static/style.css">
+<style>
+  .login-wrap {
+    min-height: calc(100vh - 130px);
+    display: grid;
+    place-items: center;
+    padding: 20px 0;
+  }
+
+  .login-card {
+    width: 100%;
+    max-width: 420px;
+    padding: 32px 28px;
+    box-shadow: var(--shadow-md);
+  }
+
+  .login-head {
+    text-align: center;
+    margin-bottom: 24px;
+  }
+
+  .login-badge {
+    width: 52px;
+    height: 52px;
+    margin: 0 auto 14px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, var(--purple-l), var(--purple));
+    color: var(--on-accent);
+    display: grid;
+    place-items: center;
+    box-shadow: 0 6px 16px rgba(234, 179, 8, 0.32);
+  }
+
+  .login-head h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .login-head p {
+    margin: 6px 0 0;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+
+  .field {
+    margin-bottom: 16px;
+  }
+
+  .field label {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
+
+  .field input {
+    width: 100%;
+    padding: 11px 13px;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    font-family: inherit;
+    font-size: 14px;
+    background: #fff;
+    color: var(--text);
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+
+  .field input:focus {
+    outline: none;
+    border-color: var(--purple);
+    box-shadow: 0 0 0 3px rgba(234, 179, 8, 0.18);
+  }
+
+  .err {
+    display: none;
+    margin-bottom: 16px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: var(--red-d);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .err.show {
+    display: block;
+  }
+
+  .login-btn {
+    width: 100%;
+    padding: 12px 18px;
+    margin-top: 4px;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="brand-icon" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+        <line x1="12" y1="19" x2="12" y2="22"/>
+      </svg>
+    </div>
+    <div class="brand-text">
+      <b>Cortex VoiceDesk</b>
+      <span>Staff Login</span>
+    </div>
+  </div>
+  <nav>
+    <a href="/">Call</a>
+    <a class="on" href="/staff">Staff Panel</a>
+  </nav>
+</header>
+
+<main class="login-wrap">
+  <form class="card login-card" id="login-form">
+    <div class="login-head">
+      <div class="login-badge" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+      </div>
+      <h1>Staff Panel Login</h1>
+      <p>Sign in to manage calls, bookings, and business settings.</p>
+    </div>
+
+    <div class="err" id="err" role="alert"></div>
+
+    <div class="field">
+      <label for="username">Username</label>
+      <input id="username" name="username" type="text" value="staff" autocomplete="username" required autofocus>
+    </div>
+
+    <div class="field">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" placeholder="Enter staff password" autocomplete="current-password" required>
+    </div>
+
+    <button class="btn login-btn" id="submit-btn" type="submit">Sign In</button>
+  </form>
+</main>
+
+<script>
+const form = document.getElementById("login-form");
+const err = document.getElementById("err");
+const btn = document.getElementById("submit-btn");
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  err.classList.remove("show");
+  btn.disabled = true;
+  btn.textContent = "Signing in...";
+
+  try {
+    const res = await fetch("/api/staff/login", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        username: document.getElementById("username").value,
+        password: document.getElementById("password").value,
+      }),
+    });
+    if (res.ok) {
+      window.location.href = "/staff";
+      return;
+    }
+    const data = await res.json().catch(() => ({}));
+    err.textContent = data.detail || "Invalid username or password";
+    err.classList.add("show");
+  } catch {
+    err.textContent = "Network error. Please try again.";
+    err.classList.add("show");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Sign In";
+  }
+});
+</script>
+</body>
+</html>

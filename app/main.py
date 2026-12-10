@@ -1,0 +1,244 @@
+"""FastAPI server. Browser = phone (Twilio ki jagah)."""
+import hashlib
+import hmac
+import logging
+import secrets
+import time
+import uuid
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
+
+from fastapi import Depends, FastAPI, File, HTTPException, Request, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from . import ai, config, db, dialog
+
+STATIC = Path(__file__).resolve().parent.parent / "static"
+MAX_AUDIO = 5 * 1024 * 1024
+SESSION_COOKIE = "voicedesk_session"
+SESSION_TTL = 86400
+log = logging.getLogger("voicedesk")
+
+db.init()
+app = FastAPI(title="Cortex VoiceDesk")
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
+security = HTTPBasic(auto_error=False)
+ALL_TIMEZONES = sorted(available_timezones())
+
+
+class TextTurn(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=100)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class BusinessSettings(BaseModel):
+    business_name: str = Field(min_length=1, max_length=120)
+    services: str = Field(min_length=1, max_length=500)
+    open_hour: int = Field(ge=0, le=23)
+    close_hour: int = Field(ge=1, le=24)
+    timezone: str = Field(min_length=1, max_length=100)
+
+    @field_validator("business_name", "services", "timezone")
+    @classmethod
+    def strip_non_empty(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Field cannot be empty")
+        return cleaned
+
+    @field_validator("timezone")
+    @classmethod
+    def valid_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except ZoneInfoNotFoundError as exc:
+            raise ValueError("Invalid IANA timezone") from exc
+        return value
+
+    @model_validator(mode="after")
+    def valid_hours(self):
+        if self.open_hour >= self.close_hour:
+            raise ValueError("Opening hour must be earlier than closing hour")
+        return self
+
+
+def now():
+    return datetime.now(db.get_tz()).isoformat(timespec="seconds")
+
+
+def active_call(call_id: str):
+    call = db.get_call(call_id)
+    if not call or call["ended_at"]:
+        raise HTTPException(404, "Call not found or already ended")
+    return call_id
+
+
+def _session_key() -> bytes:
+    return hashlib.sha256(f"voicedesk:{config.STAFF_PASSWORD}".encode()).digest()
+
+
+def _verify_credentials(username: str, password: str) -> bool:
+    return bool(
+        config.STAFF_PASSWORD
+        and secrets.compare_digest(username.encode(), b"staff")
+        and secrets.compare_digest(password.encode(), config.STAFF_PASSWORD.encode())
+    )
+
+
+def _make_session_token() -> str:
+    exp = int(time.time()) + SESSION_TTL
+    sig = hmac.new(_session_key(), f"staff:{exp}".encode(), hashlib.sha256).hexdigest()
+    return f"{exp}.{sig}"
+
+
+def _verify_session_token(token: str | None) -> bool:
+    if not token or not config.STAFF_PASSWORD or "." not in token:
+        return False
+    exp_str, sig = token.split(".", 1)
+    if not exp_str.isdigit() or int(exp_str) <= int(time.time()):
+        return False
+    expected = hmac.new(_session_key(), f"staff:{exp_str}".encode(), hashlib.sha256).hexdigest()
+    return secrets.compare_digest(sig, expected)
+
+
+def is_staff_authenticated(request: Request, cred: HTTPBasicCredentials | None) -> bool:
+    if _verify_session_token(request.cookies.get(SESSION_COOKIE)):
+        return True
+    if cred is not None and _verify_credentials(cred.username, cred.password):
+        return True
+    return False
+
+
+def staff_only(request: Request, cred: HTTPBasicCredentials | None = Depends(security)):
+    if not is_staff_authenticated(request, cred):
+        raise HTTPException(401, "Wrong login")
+
+
+async def voice(text):
+    """TTS fail ho to browser apni awaaz use karta hai."""
+    try:
+        return await ai.speak(text)
+    except Exception:
+        log.exception("TTS failed")
+        return None
+
+
+async def respond(call_id, heard):
+    try:
+        result = await run_in_threadpool(dialog.handle_turn, call_id, heard)
+    except Exception:
+        log.exception("LLM turn failed")
+        raise HTTPException(502, "AI service error. Server terminal check karein.")
+    return {**result, "heard": heard, "audio": await voice(result["reply"])}
+
+
+@app.get("/")
+def home():
+    return FileResponse(STATIC / "index.html")
+
+
+@app.post("/api/call/start")
+async def start_call():
+    call_id = uuid.uuid4().hex
+    greeting = config.greeting_for(db.get_business_settings()["business_name"])
+    db.create_call(call_id, now())
+    db.add_message(call_id, "assistant", greeting)
+    return {"call_id": call_id, "reply": greeting,
+            "audio": await voice(greeting), "lang": config.CALL_LANGUAGE}
+
+
+@app.post("/api/call/{call_id}/audio")
+async def audio_turn(call_id: str = Depends(active_call), file: UploadFile = File(...)):
+    data = await file.read(MAX_AUDIO + 1)
+    if len(data) > MAX_AUDIO:
+        raise HTTPException(413, "Audio too large")
+    name = "turn.mp4" if "mp4" in (file.content_type or "") else "turn.webm"
+    try:
+        heard = await run_in_threadpool(ai.transcribe, data, name)
+    except Exception:
+        log.exception("STT failed")
+        raise HTTPException(502, "Speech-to-text error. API key / limit check karein.")
+    if not heard:
+        raise HTTPException(422, "Kuch sunai nahi diya")
+    return await respond(call_id, heard)
+
+
+@app.post("/api/call/{call_id}/text")
+async def text_turn(body: TextTurn, call_id: str = Depends(active_call)):
+    return await respond(call_id, body.text)
+
+
+@app.post("/api/call/{call_id}/end")
+def end_call(call_id: str):
+    if not db.get_call(call_id):
+        raise HTTPException(404, "Call not found")
+    dialog.finish_call(call_id, now())
+    return {"ok": True}
+
+
+@app.get("/staff/login")
+def staff_login_page(request: Request):
+    if _verify_session_token(request.cookies.get(SESSION_COOKIE)):
+        return RedirectResponse("/staff", status_code=302)
+    return FileResponse(STATIC / "login.html")
+
+
+@app.post("/api/staff/login")
+def staff_login(body: LoginRequest, response: Response):
+    if not _verify_credentials(body.username.strip(), body.password):
+        raise HTTPException(401, "Invalid username or password")
+    response.set_cookie(
+        key=SESSION_COOKIE,
+        value=_make_session_token(),
+        httponly=True,
+        samesite="lax",
+        max_age=SESSION_TTL,
+        path="/",
+    )
+    return {"ok": True}
+
+
+@app.post("/api/staff/logout")
+def staff_logout(response: Response):
+    response.delete_cookie(key=SESSION_COOKIE, path="/")
+    return {"ok": True}
+
+
+@app.get("/staff")
+def staff_page(request: Request):
+    if not _verify_session_token(request.cookies.get(SESSION_COOKIE)):
+        return RedirectResponse("/staff/login", status_code=302)
+    return FileResponse(STATIC / "staff.html")
+
+
+@app.get("/api/settings", dependencies=[Depends(staff_only)])
+def get_business_settings():
+    return {**db.get_business_settings(), "timezones": ALL_TIMEZONES}
+
+
+@app.put("/api/settings", dependencies=[Depends(staff_only)])
+def update_business_settings(body: BusinessSettings):
+    db.save_settings(body.model_dump())
+    return db.get_business_settings()
+
+
+@app.get("/api/calls", dependencies=[Depends(staff_only)])
+def calls():
+    return db.list_calls()
+
+
+@app.get("/api/calls/{call_id}", dependencies=[Depends(staff_only)])
+def call_detail(call_id: str):
+    call = db.get_call(call_id)
+    if not call:
+        raise HTTPException(404, "Call not found")
+    return {**call, "messages": db.get_messages(call_id), "booking": db.get_booking(call_id)}

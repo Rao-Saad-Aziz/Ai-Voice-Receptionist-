@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cortex VoiceDesk — Staff Panel</title>
+<link rel="stylesheet" href="/static/style.css">
+<style>
+  .page-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+
+  .page-head h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .page-head p {
+    margin: 4px 0 0;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+
+  .stat {
+    padding: 18px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .stat:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+  }
+
+  .stat b {
+    display: block;
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+    line-height: 1.1;
+  }
+
+  .stat span {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+    display: block;
+    margin-top: 4px;
+  }
+
+  .stat-ico {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    background: var(--soft);
+    color: #a16207;
+    flex-shrink: 0;
+  }
+
+  .stat-ico.green { background: #ecfdf5; color: var(--green-d); }
+  .stat-ico.red { background: #fef2f2; color: var(--red-d); }
+  .stat-ico.amber { background: #fffbeb; color: #d97706; }
+
+  .tools {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .search-wrap {
+    position: relative;
+    flex: 1;
+    min-width: 220px;
+  }
+
+  .search-wrap svg {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    pointer-events: none;
+  }
+
+  .tools input {
+    width: 100%;
+    padding: 10px 12px 10px 36px;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    font-family: inherit;
+    font-size: 14px;
+    background: #fff;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+
+  .tools select {
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    font-family: inherit;
+    font-size: 14px;
+    background: #fff;
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .tools input:focus,
+  .tools select:focus {
+    outline: none;
+    border-color: var(--purple);
+    box-shadow: 0 0 0 3px rgba(234, 179, 8, 0.18);
+  }
+
+  .scroll {
+    overflow: auto;
+    box-shadow: var(--shadow-sm);
+  }
+
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 14px;
+  }
+
+  th {
+    background: #fffdf5;
+    color: var(--muted);
+    text-align: left;
+    padding: 12px 14px;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 13px 14px;
+    border-top: 1px solid var(--line);
+    vertical-align: middle;
+  }
+
+  tbody tr {
+    cursor: pointer;
+    transition: background 0.12s ease;
+  }
+
+  tbody tr:hover {
+    background: #fefce8;
+  }
+
+  .intent-pill {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 8px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: capitalize;
+    color: var(--text);
+  }
+
+  .slot-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 8px;
+    background: #ecfdf5;
+    color: var(--green-d);
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .none {
+    padding: 40px 20px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  /* Drawer + Backdrop */
+  #backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.42);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+    z-index: 30;
+  }
+
+  #backdrop.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  #drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    height: 100%;
+    width: min(460px, 100%);
+    background: #fff;
+    box-shadow: -12px 0 36px rgba(15, 23, 42, 0.18);
+    transform: translateX(100%);
+    transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+    overflow: auto;
+    padding: 22px;
+    z-index: 40;
+  }
+
+  #drawer.open {
+    transform: none;
+  }
+
+  .drawer-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  #drawer h3 {
+    margin: 0 0 6px;
+    font-size: 19px;
+    font-weight: 700;
+  }
+
+  .kv {
+    display: grid;
+    grid-template-columns: 96px 1fr;
+    gap: 8px 10px;
+    font-size: 13.5px;
+    margin: 16px 0;
+    padding: 14px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+
+  .kv i {
+    color: var(--muted);
+    font-style: normal;
+    font-weight: 600;
+  }
+
+  .sum {
+    background: var(--soft);
+    border: 1px solid var(--soft-2);
+    padding: 13px 14px;
+    border-radius: 12px;
+    font-size: 13.5px;
+    line-height: 1.55;
+  }
+
+  #drawer h4 {
+    margin: 18px 0 10px;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+  }
+
+  .m {
+    padding: 10px 13px;
+    border-radius: 14px;
+    margin: 7px 0;
+    max-width: 86%;
+    font-size: 13.5px;
+    line-height: 1.48;
+    white-space: pre-wrap;
+  }
+
+  .m.assistant {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-bottom-left-radius: 4px;
+  }
+
+  .m.user {
+    background: linear-gradient(135deg, var(--purple-l), var(--purple));
+    color: var(--on-accent);
+    margin-left: auto;
+    border-bottom-right-radius: 4px;
+  }
+
+  .head-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .tabs {
+    display: inline-flex;
+    gap: 6px;
+    background: var(--soft);
+    padding: 4px;
+    border-radius: 12px;
+    border: 1px solid var(--soft-2);
+    margin-bottom: 18px;
+  }
+
+  .tab-btn {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    padding: 8px 16px;
+    border-radius: 9px;
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .tab-btn:hover {
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.7);
+  }
+
+  .tab-btn.on {
+    color: var(--on-accent);
+    background: var(--purple-l);
+    box-shadow: 0 2px 8px rgba(234, 179, 8, 0.32);
+  }
+
+  .settings-card {
+    padding: 24px;
+    max-width: 720px;
+  }
+
+  .settings-card h2 {
+    margin: 0 0 4px;
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  .settings-card > p {
+    margin: 0 0 20px;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .form-field.full {
+    grid-column: 1 / -1;
+  }
+
+  .form-field label {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .form-field input,
+  .form-field select,
+  .form-field textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    font-family: inherit;
+    font-size: 14px;
+    background: #fff;
+    color: var(--text);
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+
+  .form-field textarea {
+    min-height: 78px;
+    resize: vertical;
+  }
+
+  .form-field input:focus,
+  .form-field select:focus,
+  .form-field textarea:focus {
+    outline: none;
+    border-color: var(--purple);
+    box-shadow: 0 0 0 3px rgba(234, 179, 8, 0.18);
+  }
+
+  .form-hint {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .form-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+  }
+
+  .save-msg {
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+
+  .save-msg.ok {
+    color: var(--green-d);
+  }
+
+  .save-msg.err {
+    color: var(--red-d);
+  }
+
+  @media (max-width: 640px) {
+    .form-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="brand-icon" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+        <line x1="12" y1="19" x2="12" y2="22"/>
+      </svg>
+    </div>
+    <div class="brand-text">
+      <b>Cortex VoiceDesk</b>
+      <span>Staff Panel</span>
+    </div>
+  </div>
+  <nav>
+    <a href="/">Call</a>
+    <a class="on" href="/staff">Staff Panel</a>
+  </nav>
+</header>
+
+<main>
+  <div class="page-head">
+    <div>
+      <h1 id="page-title">Call & Lead Dashboard</h1>
+      <p id="page-sub">Monitor incoming calls, lead scores, and confirmed bookings in real time.</p>
+    </div>
+    <div class="head-actions">
+      <button class="btn ghost" id="refresh">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        Refresh
+      </button>
+      <button class="btn ghost" id="logout-btn">Logout</button>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab-btn on" id="tab-calls" type="button">Calls &amp; Leads</button>
+    <button class="tab-btn" id="tab-settings" type="button">Business Settings</button>
+  </div>
+
+  <section id="panel-calls">
+    <div class="stats">
+      <div class="card stat">
+        <div><b id="s-total">0</b><span>Total calls</span></div>
+        <div class="stat-ico" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        </div>
+      </div>
+      <div class="card stat">
+        <div><b id="s-book">0</b><span>Bookings</span></div>
+        <div class="stat-ico green" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m9 16 2 2 4-4"/></svg>
+        </div>
+      </div>
+      <div class="card stat">
+        <div><b id="s-hot">0</b><span>Hot leads</span></div>
+        <div class="stat-ico red" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+        </div>
+      </div>
+      <div class="card stat">
+        <div><b id="s-rate">0%</b><span>Booking rate</span></div>
+        <div class="stat-ico amber" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="tools">
+      <div class="search-wrap">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="q" placeholder="Search caller name, phone, or summary…">
+      </div>
+      <select id="fscore"><option value="">All scores</option><option>hot</option><option>warm</option><option>cold</option></select>
+      <select id="fintent"><option value="">All intents</option><option>booking</option><option>enquiry</option><option>complaint</option><option>other</option></select>
+    </div>
+
+    <div class="card scroll">
+      <table>
+        <thead>
+          <tr><th>Time</th><th>Caller</th><th>Intent</th><th>Score</th><th>Booking</th><th>Summary</th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="none" id="none" hidden>No matching calls found</div>
+    </div>
+  </section>
+
+  <section id="panel-settings" hidden>
+    <form class="card settings-card" id="settings-form">
+      <h2>Business Profile &amp; Hours</h2>
+      <p>Changes take effect immediately for new calls, AI receptionist prompts, and appointment booking.</p>
+      <div class="form-grid">
+        <div class="form-field full">
+          <label for="set-name">Business Name</label>
+          <input id="set-name" type="text" maxlength="120" required placeholder="e.g. City Care Clinic">
+        </div>
+        <div class="form-field full">
+          <label for="set-services">Services</label>
+          <textarea id="set-services" maxlength="500" required placeholder="e.g. general checkup, dental, skin consultation"></textarea>
+          <span class="form-hint">Comma-separated list of services offered by your business.</span>
+        </div>
+        <div class="form-field">
+          <label for="set-open">Opening Hour</label>
+          <select id="set-open" required></select>
+        </div>
+        <div class="form-field">
+          <label for="set-close">Closing Hour</label>
+          <select id="set-close" required></select>
+        </div>
+        <div class="form-field full">
+          <label for="set-tz">Timezone</label>
+          <select id="set-tz" required></select>
+        </div>
+      </div>
+      <div class="form-footer">
+        <span class="save-msg" id="save-msg" aria-live="polite"></span>
+        <button class="btn" id="save-settings" type="submit">Save Settings</button>
+      </div>
+    </form>
+  </section>
+</main>
+
+<div id="backdrop"></div>
+<aside id="drawer"></aside>
+
+<script>
+const $ = id => document.getElementById(id);
+let all = [];
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; e.dir = "auto"; return e; };
+const fmt = iso => iso ? new Date(iso).toLocaleString([], {dateStyle: "medium", timeStyle: "short"}) : "-";
+function badge(score) { return el("span", score, "badge " + score); }
+
+function closeDrawer() {
+  $("drawer").classList.remove("open");
+  $("backdrop").classList.remove("open");
+}
+$("backdrop").onclick = closeDrawer;
+
+async function apiFetch(url, options) {
+  const res = await fetch(url, options);
+  if (res.status === 401) {
+    window.location.href = "/staff/login";
+    return null;
+  }
+  return res;
+}
+
+async function load() {
+  const res = await apiFetch("/api/calls");
+  if (!res || !res.ok) return;
+  all = await res.json(); render();
+}
+function render() {
+  const q = $("q").value.toLowerCase(), fs = $("fscore").value, fi = $("fintent").value;
+  const rows = all.filter(c => (!fs || c.score === fs) && (!fi || c.intent === fi) &&
+    (!q || (JSON.stringify(c.lead) + c.summary).toLowerCase().includes(q)));
+  $("s-total").textContent = all.length;
+  const booked = all.filter(c => c.slot).length;
+  $("s-book").textContent = booked;
+  $("s-hot").textContent = all.filter(c => c.score === "hot").length;
+  $("s-rate").textContent = (all.length ? Math.round(booked * 100 / all.length) : 0) + "%";
+  $("none").hidden = rows.length > 0;
+  $("rows").replaceChildren(...rows.map(c => {
+    const tr = document.createElement("tr");
+    const td = (...kids) => { const t = document.createElement("td"); t.append(...kids); tr.append(t); };
+    td(el("span", fmt(c.started_at), "muted"));
+    td(el("b", c.lead.name || "Unknown"), el("div", c.lead.phone || "", "muted"));
+    td(el("span", c.intent, "intent-pill"));
+    td(badge(c.score));
+    td(c.slot ? el("span", c.slot, "slot-pill") : el("span", "-", "muted"));
+    td((c.summary || "(in progress)").slice(0, 90));
+    tr.onclick = () => openCall(c.id);
+    return tr;
+  }));
+}
+async function openCall(id) {
+  const res = await apiFetch("/api/calls/" + id);
+  if (!res || !res.ok) return;
+  const c = await res.json();
+  const d = $("drawer"); d.replaceChildren();
+  const head = el("div", null, "drawer-head");
+  const titleWrap = document.createElement("div");
+  titleWrap.append(el("h3", c.lead.name || "Unknown caller"), badge(c.score));
+  const close = el("button", "✕ Close", "btn ghost");
+  close.onclick = closeDrawer;
+  head.append(titleWrap, close);
+  d.append(head);
+
+  const kv = el("div", null, "kv");
+  for (const [k, v] of [["Phone", c.lead.phone], ["Service", c.lead.service], ["Intent", c.intent],
+      ["Started", fmt(c.started_at)], ["Booking", c.booking ? c.booking.slot : "-"]]) kv.append(el("i", k), el("span", v || "-"));
+  d.append(kv, el("div", c.summary || "Summary not ready yet", "sum"), el("h4", "Transcript"));
+  c.messages.forEach(m => d.append(el("div", m.content, "m " + m.role)));
+  d.classList.add("open");
+  $("backdrop").classList.add("open");
+}
+["q", "fscore", "fintent"].forEach(i => $(i).oninput = render);
+$("refresh").onclick = () => { load(); loadSettings(); };
+
+function formatHour(h) {
+  return String(h).padStart(2, "0") + ":00";
+}
+
+function populateHours() {
+  const openSel = $("set-open");
+  const closeSel = $("set-close");
+  for (let h = 0; h <= 23; h++) {
+    openSel.append(new Option(formatHour(h), String(h)));
+  }
+  for (let h = 1; h <= 24; h++) {
+    closeSel.append(new Option(formatHour(h), String(h)));
+  }
+}
+
+function switchTab(tab) {
+  const isCalls = tab === "calls";
+  $("tab-calls").classList.toggle("on", isCalls);
+  $("tab-settings").classList.toggle("on", !isCalls);
+  $("panel-calls").hidden = !isCalls;
+  $("panel-settings").hidden = isCalls;
+}
+
+$("tab-calls").onclick = () => switchTab("calls");
+$("tab-settings").onclick = () => switchTab("settings");
+
+$("logout-btn").onclick = async () => {
+  await fetch("/api/staff/logout", {method: "POST"});
+  window.location.href = "/staff/login";
+};
+
+async function loadSettings() {
+  const res = await apiFetch("/api/settings");
+  if (!res || !res.ok) return;
+  const data = await res.json();
+  $("set-name").value = data.business_name || "";
+  $("set-services").value = data.services || "";
+  $("set-open").value = String(data.open_hour);
+  $("set-close").value = String(data.close_hour);
+  const tzSel = $("set-tz");
+  if (!tzSel.options.length && Array.isArray(data.timezones)) {
+    data.timezones.forEach(tz => tzSel.append(new Option(tz, tz)));
+  }
+  tzSel.value = data.timezone || "Asia/Karachi";
+  $("page-sub").textContent = `${data.business_name} · Open ${formatHour(data.open_hour)}–${formatHour(data.close_hour)} (${data.timezone})`;
+}
+
+$("settings-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = $("save-msg");
+  const btn = $("save-settings");
+  msg.textContent = "";
+  msg.className = "save-msg";
+
+  const openHour = Number($("set-open").value);
+  const closeHour = Number($("set-close").value);
+  if (openHour >= closeHour) {
+    msg.textContent = "Opening hour must be earlier than closing hour.";
+    msg.className = "save-msg err";
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = "Saving...";
+  try {
+    const res = await apiFetch("/api/settings", {
+      method: "PUT",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        business_name: $("set-name").value,
+        services: $("set-services").value,
+        open_hour: openHour,
+        close_hour: closeHour,
+        timezone: $("set-tz").value,
+      }),
+    });
+    if (!res) return;
+    if (res.ok) {
+      const saved = await res.json();
+      $("page-sub").textContent = `${saved.business_name} · Open ${formatHour(saved.open_hour)}–${formatHour(saved.close_hour)} (${saved.timezone})`;
+      msg.textContent = "Settings saved!";
+      msg.className = "save-msg ok";
+    } else {
+      const err = await res.json().catch(() => ({}));
+      msg.textContent = err.detail || "Could not save settings.";
+      msg.className = "save-msg err";
+    }
+  } catch {
+    msg.textContent = "Network error while saving settings.";
+    msg.className = "save-msg err";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Save Settings";
+  }
+});
+
+populateHours();
+load();
+loadSettings();
+setInterval(load, 10000);
+</script>
+</body>
+</html>
