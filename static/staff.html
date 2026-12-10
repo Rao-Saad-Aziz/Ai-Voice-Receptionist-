@@ -527,7 +527,7 @@
     <div class="tools">
       <div class="search-wrap">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input id="q" placeholder="Search caller name, phone, or summary…">
+        <input id="q" type="search" placeholder="Search caller name, phone, service, booking, or summary…">
       </div>
       <select id="fscore"><option value="">All scores</option><option>hot</option><option>warm</option><option>cold</option></select>
       <select id="fintent"><option value="">All intents</option><option>booking</option><option>enquiry</option><option>complaint</option><option>other</option></select>
@@ -633,9 +633,26 @@ async function load() {
   all = await res.json(); render();
 }
 function render() {
-  const q = $("q").value.toLowerCase(), fs = $("fscore").value, fi = $("fintent").value;
-  const rows = all.filter(c => (!fs || c.score === fs) && (!fi || c.intent === fi) &&
-    (!q || (JSON.stringify(c.lead) + c.summary).toLowerCase().includes(q)));
+  const q = $("q").value.trim().toLowerCase(), fs = $("fscore").value, fi = $("fintent").value;
+  const rows = all.filter(c => {
+    if (fs && c.score !== fs) return false;
+    if (fi && c.intent !== fi) return false;
+    if (!q) return true;
+    const lead = c.lead || {};
+    const haystack = [
+      lead.name || "Unknown",
+      lead.phone,
+      lead.service,
+      lead.date,
+      lead.time,
+      c.intent,
+      c.score,
+      c.slot,
+      c.summary || "(in progress)",
+      fmt(c.started_at),
+    ].filter(Boolean).join(" ").toLowerCase();
+    return haystack.includes(q);
+  });
   $("s-total").textContent = all.length;
   const booked = all.filter(c => c.slot).length;
   $("s-book").textContent = booked;
@@ -676,7 +693,10 @@ async function openCall(id) {
   d.classList.add("open");
   $("backdrop").classList.add("open");
 }
-["q", "fscore", "fintent"].forEach(i => $(i).oninput = render);
+["q", "fscore", "fintent"].forEach(i => {
+  $(i).addEventListener("input", render);
+  $(i).addEventListener("change", render);
+});
 $("refresh").onclick = () => { load(); loadSettings(); };
 
 function formatHour(h) {
