@@ -134,13 +134,25 @@ def staff_only(request: Request, cred: HTTPBasicCredentials | None = Depends(sec
         raise HTTPException(401, "Wrong login")
 
 
+_TTS_CACHE: dict[str, str] = {}
+_TTS_CACHE_MAX = 128
+
+
 async def voice(text):
-    """TTS fail ho to browser apni awaaz use karta hai."""
+    """TTS, repeated jumlon ke liye in-memory cache. Fail ho to browser apni awaaz use karta hai."""
+    cached = _TTS_CACHE.get(text.strip())
+    if cached:
+        return cached
     try:
-        return await ai.speak(text)
+        audio = await ai.speak(text)
     except Exception:
         log.exception("TTS failed")
         return None
+    if audio:
+        if len(_TTS_CACHE) >= _TTS_CACHE_MAX:
+            _TTS_CACHE.pop(next(iter(_TTS_CACHE)))
+        _TTS_CACHE[text.strip()] = audio
+    return audio
 
 
 async def respond(call_id, heard):

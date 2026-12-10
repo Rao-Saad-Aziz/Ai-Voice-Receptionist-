@@ -3,10 +3,13 @@ import hashlib
 import json
 import secrets
 import sqlite3
+import threading
 from contextlib import contextmanager
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from . import config
+
+_local = threading.local()
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS calls (
@@ -29,13 +32,26 @@ CREATE TABLE IF NOT EXISTS settings (
 
 @contextmanager
 def connect():
-    conn = sqlite3.connect(config.DB_PATH)
-    conn.row_factory = sqlite3.Row
+    """Thread-local connection re-use.
+
+    Har op ke liye naya connection kholna mehnga tha: connection band karte waqt
+    SQLite WAL ko main DB mein checkpoint karta hai (Windows par ~100 ms).
+    Ek thread apna connection rakhta hai, is liye commit ~0 ms ka ho jata hai.
+    """
+    conn = getattr(_local, "conn", None)
+    if conn is None:
+        conn = sqlite3.connect(config.DB_PATH, timeout=5)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode=WAL")   # persistent setting
+        conn.execute("PRAGMA synchronous=NORMAL")  # per-connection
+        conn.execute("PRAGMA busy_timeout=5000")   # lock par error ki jagah wait
+        _local.conn = conn
     try:
         with conn:
             yield conn
-    finally:
-        conn.close()
+    except Exception:
+        conn.rollback()
+        raise
 
 
 def init():
