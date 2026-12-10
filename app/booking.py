@@ -51,6 +51,6 @@ MESSAGES = {
 
 def spoken_result(code, lead):
     settings = db.get_business_settings()
-    table = MESSAGES.get(config.CALL_LANGUAGE, MESSAGES["en"])
+    table = MESSAGES.get(settings["call_language"], MESSAGES["en"])
     return table[code].format(date=lead.get("date"), time=lead.get("time"),
                               open=settings["open_hour"], close=settings["close_hour"])

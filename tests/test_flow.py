@@ -94,29 +94,38 @@ def test_business_settings_update(monkeypatch):
     bad_tz.pop("timezones", None)
     assert client.put("/api/settings", json=bad_tz).status_code == 422
 
-    # Valid update applies immediately to greeting, prompt, and booking hours
+    bad_lang = {**cur, "call_language": "fr"}
+    bad_lang.pop("timezones", None)
+    assert client.put("/api/settings", json=bad_lang).status_code == 422
+
+    # Valid update applies immediately to greeting, prompt, language, and booking hours
     updated = client.put("/api/settings", json={
         "business_name": "Apex Dental Studio",
         "services": "whitening, implants, orthodontics",
         "open_hour": 10,
         "close_hour": 20,
         "timezone": "Asia/Dubai",
+        "call_language": "ur",
     }).json()
     assert updated["business_name"] == "Apex Dental Studio"
     assert updated["open_hour"] == 10 and updated["close_hour"] == 20
     assert updated["timezone"] == "Asia/Dubai"
+    assert updated["call_language"] == "ur"
 
     started = client.post("/api/call/start").json()
+    assert started["lang"] == "ur"
     assert "Apex Dental Studio" in started["reply"]
+    assert "السلام علیکم" in started["reply"]
 
     prompt = ai.system_prompt({}, False)
     assert "Apex Dental Studio" in prompt
     assert "whitening, implants, orthodontics" in prompt
     assert "Open 10:00 to 20:00" in prompt
+    assert "Urdu (Urdu script)" in prompt
 
     monkeypatch.setattr(ai, "next_turn", fake_turn("09:00"))
     early = client.post(f"/api/call/{started['call_id']}/text", json={"text": "9am"}).json()
-    assert not early["booked"] and "10:00 to 20:00" in early["reply"]
+    assert not early["booked"] and "10" in early["reply"] and "20" in early["reply"]
 
     monkeypatch.setattr(ai, "next_turn", fake_turn("19:00"))
     evening = client.post(f"/api/call/{started['call_id']}/text", json={"text": "7pm"}).json()

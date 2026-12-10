@@ -16,15 +16,16 @@ def client():
 
 
 def transcribe(audio: bytes, filename: str) -> str:
+    lang = db.get_business_settings()["call_language"]
     result = client().audio.transcriptions.create(
-        file=(filename, audio), model=config.STT_MODEL, language=config.CALL_LANGUAGE)
+        file=(filename, audio), model=config.STT_MODEL, language=lang)
     return result.text.strip()
 
 
 def system_prompt(lead, booked):
     settings = db.get_business_settings()
     now = datetime.now(db.get_tz(settings["timezone"]))
-    language = "Urdu (Urdu script)" if config.CALL_LANGUAGE == "ur" else "English"
+    language = "Urdu (Urdu script)" if settings["call_language"] == "ur" else "English"
     return f"""You are the phone receptionist of {settings["business_name"]}.
 Services: {settings["services"]}. Open {settings["open_hour"]}:00 to {settings["close_hour"]}:00.
 Now: {now:%A %Y-%m-%d %H:%M}.
@@ -86,7 +87,8 @@ def next_turn(history, lead, booked):
         body = error.body if isinstance(error.body, dict) else {}
         text = (body.get("error") or {}).get("failed_generation", "").strip()
         if not text or text.startswith("{"):
-            text = ("معذرت، دوبارہ بتائیں۔" if config.CALL_LANGUAGE == "ur"
+            lang = db.get_business_settings()["call_language"]
+            text = ("معذرت، دوبارہ بتائیں۔" if lang == "ur"
                     else "Sorry, could you say that again?")
         return {"reply": text, "confirmed": False, "end_call": False}
 
@@ -103,7 +105,8 @@ def summarize(history):
 async def speak(text: str) -> str:
     """Text -> base64 MP3."""
     audio = bytearray()
-    async for chunk in edge_tts.Communicate(text, config.TTS_VOICE).stream():
+    voice_name = config.tts_voice_for(db.get_business_settings()["call_language"])
+    async for chunk in edge_tts.Communicate(text, voice_name).stream():
         if chunk["type"] == "audio":
             audio.extend(chunk["data"])
     return base64.b64encode(bytes(audio)).decode()

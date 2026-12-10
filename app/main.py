@@ -7,6 +7,7 @@ import time
 import uuid
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 
 from fastapi import Depends, FastAPI, File, HTTPException, Request, Response, UploadFile
@@ -58,6 +59,7 @@ class BusinessSettings(BaseModel):
     open_hour: int = Field(ge=0, le=23)
     close_hour: int = Field(ge=1, le=24)
     timezone: str = Field(min_length=1, max_length=100)
+    call_language: Literal["en", "ur"] = "en"
 
     @field_validator("business_name", "services", "timezone")
     @classmethod
@@ -172,11 +174,13 @@ def home():
 @app.post("/api/call/start")
 async def start_call():
     call_id = uuid.uuid4().hex
-    greeting = config.greeting_for(db.get_business_settings()["business_name"])
+    settings = db.get_business_settings()
+    lang = settings["call_language"]
+    greeting = config.greeting_for(settings["business_name"], lang)
     db.create_call(call_id, now())
     db.add_message(call_id, "assistant", greeting)
     return {"call_id": call_id, "reply": greeting,
-            "audio": await voice(greeting), "lang": config.CALL_LANGUAGE}
+            "audio": await voice(greeting), "lang": lang}
 
 
 @app.post("/api/call/{call_id}/audio")

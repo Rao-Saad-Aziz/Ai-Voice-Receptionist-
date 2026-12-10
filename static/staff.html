@@ -566,9 +566,16 @@
           <label for="set-close">Closing Hour</label>
           <select id="set-close" required></select>
         </div>
-        <div class="form-field full">
+        <div class="form-field">
           <label for="set-tz">Timezone</label>
           <select id="set-tz" required></select>
+        </div>
+        <div class="form-field">
+          <label for="set-lang">Call Language</label>
+          <select id="set-lang" required>
+            <option value="en">English (en)</option>
+            <option value="ur">Urdu (ur)</option>
+          </select>
         </div>
       </div>
       <div class="form-footer">
@@ -743,7 +750,8 @@ async function loadSettings() {
     data.timezones.forEach(tz => tzSel.append(new Option(tz, tz)));
   }
   tzSel.value = data.timezone || "Asia/Karachi";
-  $("page-sub").textContent = `${data.business_name} · Open ${formatHour(data.open_hour)}–${formatHour(data.close_hour)} (${data.timezone})`;
+  $("set-lang").value = data.call_language || "en";
+  $("page-sub").textContent = `${data.business_name} · Open ${formatHour(data.open_hour)}–${formatHour(data.close_hour)} (${data.timezone}) · ${(data.call_language || "en").toUpperCase()}`;
 }
 
 $("settings-form").addEventListener("submit", async (e) => {
@@ -773,12 +781,13 @@ $("settings-form").addEventListener("submit", async (e) => {
         open_hour: openHour,
         close_hour: closeHour,
         timezone: $("set-tz").value,
+        call_language: $("set-lang").value,
       }),
     });
     if (!res) return;
     if (res.ok) {
       const saved = await res.json();
-      $("page-sub").textContent = `${saved.business_name} · Open ${formatHour(saved.open_hour)}–${formatHour(saved.close_hour)} (${saved.timezone})`;
+      $("page-sub").textContent = `${saved.business_name} · Open ${formatHour(saved.open_hour)}–${formatHour(saved.close_hour)} (${saved.timezone}) · ${(saved.call_language || "en").toUpperCase()}`;
       msg.textContent = "Settings saved!";
       msg.className = "save-msg ok";
     } else {

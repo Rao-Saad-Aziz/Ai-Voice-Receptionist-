@@ -129,12 +129,16 @@ def save_settings(data: dict):
 def get_business_settings() -> dict:
     """Return live business settings (DB overrides .env defaults)."""
     raw = get_settings()
+    lang = raw.get("call_language") or config.CALL_LANGUAGE
+    if lang not in ("en", "ur"):
+        lang = "en"
     return {
         "business_name": raw.get("business_name") or config.BUSINESS_NAME,
         "services": raw.get("services") or config.SERVICES,
         "open_hour": int(raw["open_hour"]) if "open_hour" in raw else config.OPEN_HOUR,
         "close_hour": int(raw["close_hour"]) if "close_hour" in raw else config.CLOSE_HOUR,
         "timezone": raw.get("timezone") or config.TIMEZONE_NAME,
+        "call_language": lang,
     }
 
 
