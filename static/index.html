@@ -262,7 +262,10 @@
     flex-direction: column;
     overflow: hidden;
     box-shadow: var(--shadow-md);
-    min-height: 520px;
+    min-height: 0;
+    /* Fallback (chhoti screens / short windows): bounded height, log andar scroll kare */
+    height: clamp(420px, calc(100vh - 150px), 780px);
+    height: clamp(420px, calc(100dvh - 150px), 780px);
   }
 
   .chat-head {
@@ -287,13 +290,37 @@
 
   #log {
     flex: 1;
-    height: 400px;
-    overflow: auto;
+    min-height: 0;            /* flex child shrink ho sakay, warna scroll nahi banta */
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
     padding: 18px;
     display: flex;
     flex-direction: column;
     gap: 12px;
     background: #fffdf5;
+  }
+
+  #log::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  #log::-webkit-scrollbar-thumb {
+    background: #e6dfc4;
+    border-radius: 999px;
+    border: 2px solid #fffdf5;
+  }
+
+  #log::-webkit-scrollbar-thumb:hover {
+    background: #cbbd86;
+  }
+
+  #log::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  #log > * {
+    flex-shrink: 0;            /* messages scroll hon, squeeze na hon */
   }
 
   .msg {
@@ -377,15 +404,51 @@
     box-shadow: 0 0 0 3px rgba(234, 179, 8, 0.18);
   }
 
+  /* Desktop: page ko viewport mein lock karo.
+     Page kabhi scroll nahi hota — sirf #log andar scroll karta hai. */
+  @media (min-width: 861px) and (min-height: 500px) {
+    html, body {
+      height: 100%;
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    body > header {
+      flex: 0 0 auto;
+    }
+    main {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      margin: 18px auto;
+      padding: 0 18px;
+      display: flex;
+    }
+    .studio {
+      flex: 1 1 auto;
+      min-height: 0;
+      grid-template-rows: minmax(0, 1fr);
+    }
+    #card, .top {
+      min-height: 0;
+    }
+    #card {
+      height: auto;   /* grid row se poori available height le lo */
+    }
+    .top {
+      overflow-y: auto;  /* bohat chhoti window mein left panel andar scroll kare, page na */
+    }
+  }
+
   @media (max-width: 860px) {
     .studio {
       grid-template-columns: 1fr;
     }
     #card {
-      min-height: 420px;
-    }
-    #log {
-      height: 320px;
+      min-height: 0;
+      height: clamp(360px, calc(100vh - 140px), 620px);
     }
   }
 </style>

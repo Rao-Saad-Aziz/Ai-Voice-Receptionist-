@@ -23,6 +23,8 @@ STATIC = Path(__file__).resolve().parent.parent / "static"
 MAX_AUDIO = 5 * 1024 * 1024
 SESSION_COOKIE = "voicedesk_session"
 SESSION_TTL = 86400
+# HTML pages hamesha revalidate hon taake CSS/JS updates turant nazar aayein (stale page na atke).
+HTML_HEADERS = {"Cache-Control": "no-cache, must-revalidate"}
 log = logging.getLogger("voicedesk")
 
 db.init()
@@ -170,7 +172,7 @@ async def respond(call_id, heard):
 
 @app.get("/")
 def home():
-    return FileResponse(STATIC / "index.html")
+    return FileResponse(STATIC / "index.html", headers=HTML_HEADERS)
 
 
 @app.post("/api/call/start")
@@ -219,7 +221,7 @@ def end_call(call_id: str):
 def staff_login_page(request: Request):
     if _verify_session_token(request.cookies.get(SESSION_COOKIE)):
         return RedirectResponse("/staff", status_code=302)
-    return FileResponse(STATIC / "login.html")
+    return FileResponse(STATIC / "login.html", headers=HTML_HEADERS)
 
 
 @app.post("/api/staff/login")
@@ -247,7 +249,7 @@ def staff_logout(response: Response):
 def staff_page(request: Request):
     if not _verify_session_token(request.cookies.get(SESSION_COOKIE)):
         return RedirectResponse("/staff/login", status_code=302)
-    return FileResponse(STATIC / "staff.html")
+    return FileResponse(STATIC / "staff.html", headers=HTML_HEADERS)
 
 
 @app.get("/api/settings", dependencies=[Depends(staff_only)])
