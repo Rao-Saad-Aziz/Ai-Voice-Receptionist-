@@ -1,5 +1,4 @@
 """Booking rules live in Python. The LLM only extracts data; the code decides."""
-import sqlite3
 from datetime import datetime
 
 from . import config, db
@@ -24,8 +23,10 @@ def book(call_id, lead):
             c.execute("INSERT INTO bookings (call_id, name, phone, service, slot) VALUES (?,?,?,?,?)",
                       (call_id, lead["name"], lead["phone"], lead["service"],
                        slot.strftime("%Y-%m-%d %H:%M")))
-    except sqlite3.IntegrityError:
-        return False, "taken"
+    except Exception as exc:
+        if db.is_integrity_error(exc):
+            return False, "taken"
+        raise
     return True, "booked"
 
 

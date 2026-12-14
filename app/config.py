@@ -19,6 +19,16 @@ CLOSE_HOUR = int(os.getenv("CLOSE_HOUR", "18"))
 TIMEZONE_NAME = os.getenv("TIMEZONE", "Asia/Karachi")
 TZ = ZoneInfo(TIMEZONE_NAME)
 DB_PATH = os.getenv("DB_PATH", "voicedesk.db")
+# Database: SQLite file by default. Set DATABASE_URL (or SUPABASE_DB_URL) for Postgres.
+DATABASE_URL = (os.getenv("DATABASE_URL") or os.getenv("SUPABASE_DB_URL") or "").strip()
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = "postgresql://" + DATABASE_URL[len("postgres://"):]
+if "supabase.co" in DATABASE_URL and "sslmode=" not in DATABASE_URL:
+    DATABASE_URL += ("&" if "?" in DATABASE_URL else "?") + "sslmode=require"
+if DATABASE_URL and not DATABASE_URL.startswith("postgresql://"):
+    raise RuntimeError(
+        "DATABASE_URL must start with postgresql:// (leave it empty to use SQLite)")
+USE_POSTGRES = bool(DATABASE_URL)
 STAFF_PASSWORD = os.getenv("STAFF_PASSWORD", "")
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")

@@ -7,4 +7,6 @@ edge-tts
 # Local TTS (TTS_ENGINE=piper). Also installs onnxruntime (~50 MB).
 # Remove this line if you only want to use edge-tts.
 piper-tts>=1.2
+# Postgres/Supabase support (optional; SQLite needs nothing extra).
+psycopg[binary]
 tzdata

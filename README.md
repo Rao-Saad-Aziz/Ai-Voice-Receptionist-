@@ -36,6 +36,25 @@ For `piper`, run `python scripts\download_voices.py` first (it puts the English 
 - Off-topic questions (general knowledge, news, coding, other businesses) are politely refused and steered back to bookings and services. Prompt-injection attempts such as "ignore previous instructions" are blocked by the prompt rules.
 - The business name comes from Settings, not from the document, so there is no need to repeat it in the document.
 
+## Database (SQLite or Supabase Postgres)
+
+By default everything is stored in `voicedesk.db` (SQLite, zero setup). To use a hosted Postgres — Supabase's free tier is enough:
+
+1. Create a Supabase project and copy the connection string from
+   **Project Settings → Database → Connection string → Session pooler** (IPv4).
+2. Put it in `.env`:
+       DATABASE_URL=postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require
+   (`SUPABASE_DB_URL` works as an alias for `DATABASE_URL`.)
+3. Install the driver: `pip install "psycopg[binary]"` (already in `requirements.txt`).
+4. Restart the app; the tables are created automatically on the first run.
+
+Notes:
+- With `DATABASE_URL` empty the app keeps using SQLite, so local dev and the test suite need no database server.
+- Use the **Session pooler** (port 5432) or **Transaction pooler** (port 6543) string if your network has no IPv6 — the direct `db.<ref>.supabase.co` host is IPv6-only.
+- Supabase free projects are paused after 7 days of inactivity; resume from the dashboard and the app reconnects.
+- Existing local data: `python scripts\migrate_sqlite_to_postgres.py` is a dry run; add `--apply` to wipe the Postgres tables and copy every row (settings and the staff password hash included).
+- Both backends share the same schema. SQL is written with `?` placeholders and translated to `%s` for Postgres, and each thread reuses one connection (SQLite avoids the WAL fsync on close, Postgres avoids a TLS handshake per request).
+
 ## Test
     pip install pytest httpx
     python -m pytest -q

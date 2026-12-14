@@ -1,4 +1,4 @@
-"""SQLite store: calls, messages and bookings."""
+"""Store: calls, messages and bookings (SQLite by default, Postgres on Supabase)."""
 import hashlib
 import json
 import secrets
@@ -10,8 +10,9 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from . import config
 
 _local = threading.local()
+_pg = None
 
-SCHEMA = """
+SQLITE_SCHEMA = """
 CREATE TABLE IF NOT EXISTS calls (
     id TEXT PRIMARY KEY, started_at TEXT, ended_at TEXT,
     intent TEXT DEFAULT 'unknown', lead TEXT DEFAULT '{}',
@@ -29,15 +30,116 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 """
 
+POSTGRES_SCHEMA = """
+CREATE TABLE IF NOT EXISTS calls (
+    id TEXT PRIMARY KEY, started_at TEXT, ended_at TEXT,
+    intent TEXT DEFAULT 'unknown', lead TEXT DEFAULT '{}',
+    score TEXT DEFAULT 'cold', summary TEXT DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS messages (
+    id BIGSERIAL PRIMARY KEY, call_id TEXT, role TEXT, content TEXT
+);
+CREATE TABLE IF NOT EXISTS bookings (
+    id BIGSERIAL PRIMARY KEY, call_id TEXT UNIQUE,
+    name TEXT, phone TEXT, service TEXT, slot TEXT UNIQUE
+);
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY, value TEXT
+);
+"""
+
+
+def using_postgres() -> bool:
+    """True when DATABASE_URL / SUPABASE_DB_URL points at a Postgres server."""
+    return config.USE_POSTGRES
+
+
+def adapt_sql(sql: str) -> str:
+    """Our SQL is written with SQLite-style ? placeholders; Postgres wants %s."""
+    return sql.replace("?", "%s") if using_postgres() else sql
+
+
+def _psycopg():
+    global _pg
+    if _pg is None:
+        try:
+            import psycopg
+            import psycopg.rows  # noqa: F401  (dict_row lives here)
+        except ImportError as exc:
+            raise RuntimeError(
+                'Postgres is configured but psycopg is missing. '
+                'Install it with: pip install "psycopg[binary]"'
+            ) from exc
+        _pg = psycopg
+    return _pg
+
+
+class _PgConn:
+    """Thin wrapper so the rest of the code can keep using ? placeholders."""
+
+    def __init__(self, conn):
+        self._conn = conn
+
+    def execute(self, sql, params=()):
+        return self._conn.execute(adapt_sql(sql), params)
+
+    def executemany(self, sql, seq):
+        return self._conn.executemany(adapt_sql(sql), seq)
+
+    def executescript(self, script):
+        for statement in script.split(";"):
+            if statement.strip():
+                self._conn.execute(statement)
+
+
+def _pg_conn():
+    psycopg = _psycopg()
+
+    conn = getattr(_local, "pg", None)
+    if conn is not None and (conn.closed or conn.broken):
+        try:
+            conn.close()
+        except Exception:
+            pass
+        conn = None
+    if conn is None:
+        conn = psycopg.connect(
+            config.DATABASE_URL,
+            row_factory=psycopg.rows.dict_row,
+            connect_timeout=10,
+            prepare_threshold=None,  # required for Supabase's transaction pooler (port 6543)
+            application_name="voicedesk",
+        )
+        _local.pg = conn
+    return conn
+
 
 @contextmanager
 def connect():
-    """Thread-local connection re-use.
+    """Reuse one connection per thread.
 
-    Opening a new connection per operation was expensive: closing the last one
-    makes SQLite checkpoint the WAL into the main DB (~100 ms on Windows).
-    Each thread keeps its own connection, so a commit costs ~0 ms.
+    SQLite: opening a connection per operation makes the OS fsync the WAL on
+    close (~100 ms on Windows). Postgres: a fresh TLS handshake to Supabase
+    costs ~100-300 ms per request. Each thread keeps its own connection, so a
+    commit stays cheap on both backends.
     """
+    if using_postgres():
+        conn = _pg_conn()
+        try:
+            yield _PgConn(conn)
+            conn.commit()
+        except Exception:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+            raise
+        finally:
+            if conn.broken:
+                conn.close()
+                _local.pg = None
+        return
+
     conn = getattr(_local, "conn", None)
     if conn is None:
         conn = sqlite3.connect(config.DB_PATH, timeout=5)
@@ -55,8 +157,16 @@ def connect():
 
 
 def init():
+    """Create the tables on the active backend (safe to run on every start)."""
     with connect() as c:
-        c.executescript(SCHEMA)
+        c.executescript(POSTGRES_SCHEMA if using_postgres() else SQLITE_SCHEMA)
+
+
+def is_integrity_error(exc: BaseException) -> bool:
+    """True for a constraint violation (duplicate slot, duplicate id) on either backend."""
+    if isinstance(exc, sqlite3.IntegrityError):
+        return True
+    return using_postgres() and isinstance(exc, _psycopg().IntegrityError)
 
 
 def create_call(call_id, started_at):
