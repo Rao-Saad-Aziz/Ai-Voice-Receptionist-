@@ -1,7 +1,7 @@
 import os
 import tempfile
 
-# app import hone se pehle test settings (asli .env / database use nahi hoti)
+# Test settings before importing the app (the real .env / database is not used)
 os.environ["DB_PATH"] = os.path.join(tempfile.mkdtemp(), "test.db")
 os.environ["STAFF_PASSWORD"] = "pw"
 os.environ["CALL_LANGUAGE"] = "en"

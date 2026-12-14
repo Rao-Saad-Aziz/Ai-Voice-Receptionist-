@@ -1,4 +1,4 @@
-"""SQLite store: calls, messages aur bookings."""
+"""SQLite store: calls, messages and bookings."""
 import hashlib
 import json
 import secrets
@@ -34,9 +34,9 @@ CREATE TABLE IF NOT EXISTS settings (
 def connect():
     """Thread-local connection re-use.
 
-    Har op ke liye naya connection kholna mehnga tha: connection band karte waqt
-    SQLite WAL ko main DB mein checkpoint karta hai (Windows par ~100 ms).
-    Ek thread apna connection rakhta hai, is liye commit ~0 ms ka ho jata hai.
+    Opening a new connection per operation was expensive: closing the last one
+    makes SQLite checkpoint the WAL into the main DB (~100 ms on Windows).
+    Each thread keeps its own connection, so a commit costs ~0 ms.
     """
     conn = getattr(_local, "conn", None)
     if conn is None:
@@ -44,7 +44,7 @@ def connect():
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA journal_mode=WAL")   # persistent setting
         conn.execute("PRAGMA synchronous=NORMAL")  # per-connection
-        conn.execute("PRAGMA busy_timeout=5000")   # lock par error ki jagah wait
+        conn.execute("PRAGMA busy_timeout=5000")   # wait instead of failing on a lock
         _local.conn = conn
     try:
         with conn:
@@ -75,7 +75,7 @@ def get_call(call_id):
 
 
 def update_call(call_id, **fields):
-    # Column names sirf hamare apne code se aate hain, user input se nahi.
+    # Column names come only from our own code, never from user input.
     if "lead" in fields:
         fields["lead"] = json.dumps(fields["lead"], ensure_ascii=False)
     cols = ", ".join(f"{k} = ?" for k in fields)
@@ -127,7 +127,7 @@ def save_settings(data: dict):
 
 
 def default_business_doc() -> str:
-    """business_info.md se default document (agar settings mein override na ho)."""
+    """Default document from business_info.md (unless settings override it)."""
     try:
         text = config.BUSINESS_INFO_FILE.read_text(encoding="utf-8").strip()
     except OSError:

@@ -263,7 +263,7 @@
     overflow: hidden;
     box-shadow: var(--shadow-md);
     min-height: 0;
-    /* Fallback (chhoti screens / short windows): bounded height, log andar scroll kare */
+    /* Fallback (small screens / short windows): bounded height, the log scrolls inside */
     height: clamp(420px, calc(100vh - 150px), 780px);
     height: clamp(420px, calc(100dvh - 150px), 780px);
   }
@@ -290,7 +290,7 @@
 
   #log {
     flex: 1;
-    min-height: 0;            /* flex child shrink ho sakay, warna scroll nahi banta */
+    min-height: 0;            /* the flex child must shrink, otherwise no scroll container */
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
@@ -404,8 +404,8 @@
     box-shadow: 0 0 0 3px rgba(234, 179, 8, 0.18);
   }
 
-  /* Desktop: page ko viewport mein lock karo.
-     Page kabhi scroll nahi hota — sirf #log andar scroll karta hai. */
+  /* Desktop: lock the page to the viewport.
+     The page never scrolls — only #log scrolls inside. */
   @media (min-width: 861px) and (min-height: 500px) {
     html, body {
       height: 100%;
@@ -435,10 +435,10 @@
       min-height: 0;
     }
     #card {
-      height: auto;   /* grid row se poori available height le lo */
+      height: auto;   /* take the full available height from the grid row */
     }
     .top {
-      overflow-y: auto;  /* bohat chhoti window mein left panel andar scroll kare, page na */
+      overflow-y: auto;  /* on very short windows the left panel scrolls, not the page */
     }
   }
 

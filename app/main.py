@@ -1,4 +1,4 @@
-"""FastAPI server. Browser = phone (Twilio ki jagah)."""
+"""FastAPI server. The browser is the phone (instead of Twilio)."""
 import hashlib
 import hmac
 import logging
@@ -23,7 +23,7 @@ STATIC = Path(__file__).resolve().parent.parent / "static"
 MAX_AUDIO = 5 * 1024 * 1024
 SESSION_COOKIE = "voicedesk_session"
 SESSION_TTL = 86400
-# HTML pages hamesha revalidate hon taake CSS/JS updates turant nazar aayein (stale page na atke).
+# HTML pages always revalidate so CSS/JS updates show up at once (no stale page).
 HTML_HEADERS = {"Cache-Control": "no-cache, must-revalidate"}
 log = logging.getLogger("voicedesk")
 
@@ -144,7 +144,7 @@ _TTS_CACHE_MAX = 128
 
 
 async def voice(text):
-    """TTS, repeated jumlon ke liye in-memory cache. Fail ho to browser apni awaaz use karta hai."""
+    """TTS with an in-memory cache for repeated sentences. On failure the browser speaks instead."""
     cached = _TTS_CACHE.get(text.strip())
     if cached:
         return cached
@@ -165,7 +165,7 @@ async def respond(call_id, heard):
         result = await run_in_threadpool(dialog.handle_turn, call_id, heard)
     except Exception:
         log.exception("LLM turn failed")
-        raise HTTPException(502, "AI service error. Server terminal check karein.")
+        raise HTTPException(502, "AI service error. Check the server terminal.")
     return {**result, "heard": heard, "audio": await voice(result["reply"]),
             "audio_mime": ai.audio_mime()}
 
@@ -198,9 +198,9 @@ async def audio_turn(call_id: str = Depends(active_call), file: UploadFile = Fil
         heard = await run_in_threadpool(ai.transcribe, data, name)
     except Exception:
         log.exception("STT failed")
-        raise HTTPException(502, "Speech-to-text error. API key / limit check karein.")
+        raise HTTPException(502, "Speech-to-text error. Check the API key / limit.")
     if not heard:
-        raise HTTPException(422, "Kuch sunai nahi diya")
+        raise HTTPException(422, "Nothing was heard")
     return await respond(call_id, heard)
 
 

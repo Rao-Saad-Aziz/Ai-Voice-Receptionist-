@@ -1,10 +1,10 @@
-"""Piper TTS voices download karta hai (one-time, ~63 MB per voice).
+"""Download Piper TTS voices (one-time, ~63 MB per voice).
 
 Use:
     .venv\\Scripts\\python.exe scripts\\download_voices.py            # en + ur
-    .venv\\Scripts\\python.exe scripts\\download_voices.py en         # sirf English
+    .venv\\Scripts\\python.exe scripts\\download_voices.py en         # English only
 
-Files voices/ mein aati hain, jo .gitignore mein hai (repo mein 63 MB model nahi jata).
+Files land in voices/, which is gitignored (the 63 MB models stay out of the repo).
 """
 import sys
 from pathlib import Path
@@ -37,7 +37,7 @@ def main() -> int:
         path = download_voice(name, out_dir)
         print(f"  {lang}: {path}")
 
-    print("\nAb .env mein TTS_ENGINE=piper set karein.")
+    print("\nNow set TTS_ENGINE=piper in .env.")
     return 0
 
 

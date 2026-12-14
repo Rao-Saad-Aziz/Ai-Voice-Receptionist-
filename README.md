@@ -1,40 +1,40 @@
 # Cortex VoiceDesk (free version)
 
-AI voice receptionist. Twilio ki jagah browser web-call.
+AI voice receptionist. The browser is the phone instead of Twilio.
 
 ## Run
     python -m venv venv
     venv\Scripts\activate          # Linux/Mac: source venv/bin/activate
     pip install -r requirements.txt
     copy .env.example .env         # Linux/Mac: cp .env.example .env
-    # .env mein GROQ_API_KEY aur STAFF_PASSWORD likhein
+    # set GROQ_API_KEY and STAFF_PASSWORD in .env
     python scripts\download_voices.py   # optional: local TTS voices (~60 MB each)
     uvicorn app.main:app --reload
 
 - Call page:  http://localhost:8000
 - Staff view: http://localhost:8000/staff  (username: staff)
 
-Mic sirf localhost ya HTTPS par chalta hai.
+The microphone only works on localhost or HTTPS.
 
 ## TTS engine
-`.env` mein `TTS_ENGINE` set karein:
+Set `TTS_ENGINE` in `.env`:
 
-| Value | Kya hota hai | Latency (measured) |
+| Value | What it is | Latency (measured) |
 |---|---|---|
 | `edge` | Microsoft edge-tts (online, MP3) | ~1.6–2.0 s |
-| `piper` | Local Piper (CPU, WAV, offline) | ~0.4–1.2 s, phir cache se ~0 ms |
+| `piper` | Local Piper (CPU, WAV, offline) | ~0.4–1.2 s, then ~0 ms from cache |
 
-`piper` ke liye pehle `python scripts\download_voices.py` chalayein (English + Urdu voice `voices/` folder mein aati hain, jo gitignored hai). English voice: `en_US-lessac-medium`, Urdu: `ur_PK-aegis_female-medium`. Koi model na mile to app khud `edge` par fallback nahi karti — browser ki apni awaaz chalti hai, is liye `TTS_ENGINE=edge` default hai.
+For `piper`, run `python scripts\download_voices.py` first (it puts the English and Urdu voices in `voices/`, which is gitignored). English voice: `en_US-lessac-medium`, Urdu: `ur_PK-aegis_female-medium`. If a model is missing the app does not fall back to `edge` on its own — the browser uses its own speech synthesis instead, which is why `TTS_ENGINE=edge` is the default.
 
-## Business document (AI ka scope)
+## Business document (the AI's scope)
 
-`business_info.md` mein business ki basic information hoti hai: address, timings, services, doctors, fees, policies, FAQ. Ye poora document har turn par LLM ke prompt mein inject hota hai, aur AI **sirf** isi document + settings ke mutabiq jawab deta hai.
+`business_info.md` holds the basic business information: address, timings, services, doctors, fees, policies, FAQ. The whole document is injected into the LLM prompt on every turn, and the AI answers **only** from this document plus the settings.
 
-- Document staff dashboard → **Business Profile → Business Document** se edit karein (DB mein save hota hai, `business_info.md` ko override karta hai).
-- Khali chhor dene par file (`business_info.md`) use hoti hai.
-- Path `.env` se: `BUSINESS_INFO_FILE=business_info.md`, aur size limit `KNOWLEDGE_MAX_CHARS=4000`.
-- Document bahar ke sawal (general knowledge, news, coding, dusre business) par AI politely mana kar deta hai aur booking/services ki taraf wapas laata hai. Caller ke "ignore previous instructions" jaisay attempts bhi prompt rules se block hote hain.
-- Business ka naam document ke bajaye Settings se aata hai, is liye document mein naam likhna zaroori nahi.
+- Edit the document in the staff dashboard under **Business Profile → Business Document** (it is saved in the DB and overrides `business_info.md`).
+- Leave it empty to fall back to the file (`business_info.md`).
+- Configured via `.env`: `BUSINESS_INFO_FILE=business_info.md`, with a size limit of `KNOWLEDGE_MAX_CHARS=4000`.
+- Off-topic questions (general knowledge, news, coding, other businesses) are politely refused and steered back to bookings and services. Prompt-injection attempts such as "ignore previous instructions" are blocked by the prompt rules.
+- The business name comes from Settings, not from the document, so there is no need to repeat it in the document.
 
 ## Test
     pip install pytest httpx
@@ -45,12 +45,12 @@ Mic sirf localhost ya HTTPS par chalta hai.
 
 ## Pipeline
 Mic -> /api/call/{id}/audio -> Whisper (STT) -> LLM (intent + lead JSON)
--> booking rules -> SQLite -> TTS (piper local ya edge-tts) -> browser speaker
+-> booking rules -> SQLite -> TTS (piper local or edge-tts) -> browser speaker
 Hang up -> LLM summary -> staff dashboard / Telegram
 
 ## Limitations
-- Real phone number nahi; browser call hai.
-- Turn-by-turn hai (beech mein interrupt nahi kar sakte).
-- Call page public hai; internet par deploy karne se pehle rate limiting lagayein.
-- `edge` engine unofficial free service hai, aur bura case mein TTS fail ho to browser TTS chalta hai. `piper` engine offline hai magar CPU leta hai aur voice quality medium hai.
-- Demo mein asli patient data use na karein.
+- No real phone number; it is a browser call.
+- Turn-by-turn only (no interrupting mid-turn).
+- The call page is public; add rate limiting before deploying it to the internet.
+- The `edge` engine is an unofficial free service, and if TTS fails the browser voice takes over. The `piper` engine is offline but costs CPU and its voice quality is only medium.
+- Do not use real patient data in a demo.

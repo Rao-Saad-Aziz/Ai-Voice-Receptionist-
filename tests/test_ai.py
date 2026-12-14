@@ -1,4 +1,4 @@
-"""LLM ke JSON error par call tootni nahi chahiye + Piper TTS wiring."""
+"""A JSON error from the LLM must not break the call + Piper TTS wiring."""
 import asyncio
 import io
 import wave
@@ -38,10 +38,10 @@ def test_audio_mime_follows_engine(monkeypatch):
 
 
 def test_piper_output_is_valid_wav():
-    pytest.importorskip("piper_tts", reason="piper-tts installed nahi hai")
+    pytest.importorskip("piper_tts", reason="piper-tts is not installed")
     model = Path(config.piper_voice_for("en"))
     if not model.exists():
-        pytest.skip("piper voice download nahi hui (scripts/download_voices.py)")
+        pytest.skip("piper voice is not downloaded (scripts/download_voices.py)")
 
     audio = ai._piper_speak("Hello, how can I help you today?", str(model))
     with wave.open(io.BytesIO(audio)) as wav:
@@ -56,5 +56,5 @@ def test_missing_piper_voice_raises(monkeypatch, tmp_path):
     db.init()
     monkeypatch.setattr(config, "TTS_ENGINE", "piper")
     monkeypatch.setattr(config, "PIPER_VOICES", {"en": str(tmp_path / "nope.onnx")})
-    with pytest.raises(RuntimeError, match="Piper voice nahi mili"):
+    with pytest.raises(RuntimeError, match="Piper voice not found"):
         asyncio.run(ai.speak("hello"))

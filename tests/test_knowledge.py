@@ -1,4 +1,4 @@
-"""Business document injection: AI sirf business ke baare mein baat karta hai."""
+"""Business document injection: the AI only talks about the business."""
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError

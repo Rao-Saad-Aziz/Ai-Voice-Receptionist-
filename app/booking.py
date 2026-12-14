@@ -1,4 +1,4 @@
-"""Booking rules Python mein hain. LLM sirf data nikalta hai, faisla code karta hai."""
+"""Booking rules live in Python. The LLM only extracts data; the code decides."""
 import sqlite3
 from datetime import datetime
 

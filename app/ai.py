@@ -81,7 +81,7 @@ SUMMARY_SCHEMA = _object({"summary": {"type": "string"}})
 
 
 def _json_completion(messages, name, schema):
-    """Strict schema: model ko isi shape ka JSON dena parta hai. Fail ho to ek retry."""
+    """Strict schema: the model must return JSON in exactly this shape. One retry on failure."""
     for attempt in (1, 2):
         try:
             response = client().chat.completions.create(
@@ -100,7 +100,7 @@ def next_turn(history, lead, booked):
     try:
         return _json_completion(messages, "turn", TURN_SCHEMA)
     except BadRequestError as error:
-        # Model ne JSON ke bajaye seedha jumla de diya ho to wahi bol do, call na tootay.
+        # If the model returned plain text instead of JSON, speak that text so the call does not break.
         body = error.body if isinstance(error.body, dict) else {}
         text = (body.get("error") or {}).get("failed_generation", "").strip()
         if not text or text.startswith("{"):
@@ -121,19 +121,19 @@ def summarize(history):
 
 @lru_cache(maxsize=4)
 def _piper_voice(model_path: str):
-    """Piper model ek dafa load hota hai (startup ~1.2s, har turn par nahi)."""
+    """Piper loads the model once (startup ~1.2s, not on every turn)."""
     try:
         from piper_tts import PiperVoice
     except ImportError:
         try:
             from piper import PiperVoice
         except ImportError as exc:
-            raise RuntimeError("piper-tts install nahi hai: pip install piper-tts") from exc
+            raise RuntimeError("piper-tts is not installed: pip install piper-tts") from exc
     return PiperVoice.load(model_path)
 
 
 def _piper_speak(text: str, model_path: str) -> bytes:
-    """Piper raw 16-bit PCM deta hai, browser ke liye WAV header laga dete hain."""
+    """Piper returns raw 16-bit PCM; wrap it in a WAV header for the browser."""
     voice = _piper_voice(model_path)
     buffer = io.BytesIO()
     with wave.open(buffer, "wb") as wav:
@@ -146,7 +146,7 @@ def _piper_speak(text: str, model_path: str) -> bytes:
 
 
 def audio_mime() -> str:
-    """Frontend data-URI ke liye mime type."""
+    """Mime type for the frontend data URI."""
     return "audio/wav" if config.TTS_ENGINE == "piper" else "audio/mpeg"
 
 
@@ -156,9 +156,9 @@ async def speak(text: str) -> str:
     if config.TTS_ENGINE == "piper":
         model_path = config.piper_voice_for(lang)
         if not Path(model_path).exists():
-            raise RuntimeError(f"Piper voice nahi mili: {model_path}. "
-                               "scripts/download_voices.py chalayein.")
-        # CPU-bound hai, is liye event loop block na ho.
+            raise RuntimeError(f"Piper voice not found: {model_path}. "
+                               "Run scripts/download_voices.py.")
+        # CPU-bound, so keep the event loop free.
         audio = await asyncio.to_thread(_piper_speak, text, model_path)
         return base64.b64encode(audio).decode()
     audio = bytearray()

@@ -1,4 +1,4 @@
-"""AI services ko fake karke poora flow test: python -m pytest -q"""
+"""Full flow test with the AI services faked: python -m pytest -q"""
 from datetime import date, timedelta
 
 from fastapi.testclient import TestClient
@@ -32,7 +32,7 @@ def test_booking_flow(monkeypatch):
     r = client.post(f"/api/call/{first}/audio", files={"file": ("a.webm", b"x", "audio/webm")}).json()
     assert r["booked"] and "booked" in r["reply"]
 
-    # Same slot dobara book nahi honi chahiye
+    # The same slot must not be booked twice
     r = client.post(f"/api/call/{start()}/text", json={"text": "same time"}).json()
     assert not r["booked"] and "not available" in r["reply"]
 

@@ -1,4 +1,4 @@
-"""Conversation logic: ek turn andar, receptionist ka jawab bahar."""
+"""Conversation logic: one turn in, the receptionist's reply out."""
 import json
 import logging
 import urllib.request
@@ -57,7 +57,7 @@ def send_telegram(message):
     try:
         urllib.request.urlopen(request, timeout=10)
     except OSError:
-        # URL mein token hota hai, is liye exception print nahi karte.
+        # The URL contains the token, so we never print the exception.
         log.warning("Telegram summary could not be sent")
 
 

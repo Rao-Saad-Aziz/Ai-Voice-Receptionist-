@@ -26,8 +26,8 @@ TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
 TTS_VOICES = {"en": "en-US-AriaNeural", "ur": "ur-PK-UzmaNeural"}
 TTS_VOICE = TTS_VOICES.get(CALL_LANGUAGE, "en-US-AriaNeural")
 
-# TTS engine: "edge" (online, slow ~1.6s) ya "piper" (local CPU, ~0.17s).
-# Piper models scripts/download_voices.py se voices/ mein aate hain.
+# TTS engine: "edge" (online, slow ~1.6s) or "piper" (local CPU, ~0.17s).
+# Piper models come from scripts/download_voices.py into voices/.
 TTS_ENGINE = os.getenv("TTS_ENGINE", "edge").strip().lower()
 VOICES_DIR = Path(os.getenv("PIPER_VOICES_DIR") or ROOT / "voices")
 PIPER_VOICES = {
@@ -35,7 +35,7 @@ PIPER_VOICES = {
     "ur": os.getenv("PIPER_VOICE_UR", str(VOICES_DIR / "ur_PK-aegis_female-medium.onnx")),
 }
 
-# Business document: AI sirf isi document + settings se business ke baare mein baat karta hai.
+# Business document: the AI only talks about the business using this document + settings.
 BUSINESS_INFO_FILE = Path(os.getenv("BUSINESS_INFO_FILE") or ROOT / "business_info.md")
 KNOWLEDGE_MAX_CHARS = int(os.getenv("KNOWLEDGE_MAX_CHARS", "4000"))
 
