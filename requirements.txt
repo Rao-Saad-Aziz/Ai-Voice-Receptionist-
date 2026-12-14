@@ -9,4 +9,6 @@ edge-tts
 piper-tts>=1.2
 # Postgres/Supabase support (optional; SQLite needs nothing extra).
 psycopg[binary]
+# Streamlit UI (streamlit run streamlit_app.py). The FastAPI app does not need it.
+streamlit>=1.49
 tzdata

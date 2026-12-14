@@ -16,6 +16,38 @@ AI voice receptionist. The browser is the phone instead of Twilio.
 
 The microphone only works on localhost or HTTPS.
 
+## Streamlit UI (free hosting)
+
+`streamlit_app.py` is a second, fully self-contained front end: one page for the call, `pages/1_Staff.py` for staff. It reuses the same `app/` logic, so both front ends share the database.
+
+    streamlit run streamlit_app.py
+
+- Call page: Streamlit runs it as `streamlit_app.py`
+- Staff page: the "Staff" entry in the sidebar (`pages/1_Staff.py`)
+
+**Deploy on Streamlit Community Cloud (free)**
+
+1. Push the repo to GitHub.
+2. https://share.streamlit.io → *New app* → pick the repo and branch `main`.
+3. Main file path: `streamlit_app.py`. Python version: 3.13 is a safe choice.
+4. *Advanced settings → Secrets* and paste (TOML, same keys as `.streamlit/secrets.toml.example`):
+
+       GROQ_API_KEY = "gsk_..."
+       STAFF_PASSWORD = "change-me"
+       DATABASE_URL = "postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require"
+       BUSINESS_NAME = "City Care Clinic"
+       TTS_ENGINE = "edge"
+
+5. Deploy. The app is public over HTTPS, so the browser can use the microphone.
+
+Notes for the Streamlit version:
+
+- **Storage:** the Cloud disk is ephemeral, so SQLite data is lost on every reboot. Point `DATABASE_URL` at Supabase (see the section above) to keep calls, bookings and settings.
+- **Microphone:** `st.audio_input` records one answer at a time (record → stop → send), so the call is turn based and each turn is a little slower than the browser page. Text input works too.
+- **TTS:** `edge` is the default and needs nothing. If you set `piper`, the models in `voices/` are gitignored and missing on the Cloud; the app then falls back to `edge` automatically (a warning is logged).
+- **Sleep:** a Community Cloud app sleeps after 12 hours without visitors; the next visit wakes it (the first load is slower). Supabase free projects pause after 7 days of inactivity — resume them from the dashboard.
+- Secrets are read from `st.secrets` (see `app/streamlit_boot.py`), and `.env` is still used for local runs.
+
 ## TTS engine
 Set `TTS_ENGINE` in `.env`:
 
