@@ -60,6 +60,7 @@ class BusinessSettings(BaseModel):
     close_hour: int = Field(ge=1, le=24)
     timezone: str = Field(min_length=1, max_length=100)
     call_language: Literal["en", "ur"] = "en"
+    knowledge: str = Field(default="", max_length=config.KNOWLEDGE_MAX_CHARS)
 
     @field_validator("business_name", "services", "timezone")
     @classmethod

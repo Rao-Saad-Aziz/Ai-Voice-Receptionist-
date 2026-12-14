@@ -35,6 +35,10 @@ PIPER_VOICES = {
     "ur": os.getenv("PIPER_VOICE_UR", str(VOICES_DIR / "ur_PK-aegis_female-medium.onnx")),
 }
 
+# Business document: AI sirf isi document + settings se business ke baare mein baat karta hai.
+BUSINESS_INFO_FILE = Path(os.getenv("BUSINESS_INFO_FILE") or ROOT / "business_info.md")
+KNOWLEDGE_MAX_CHARS = int(os.getenv("KNOWLEDGE_MAX_CHARS", "4000"))
+
 
 def tts_voice_for(lang: str | None = None) -> str:
     return TTS_VOICES.get(lang or CALL_LANGUAGE, "en-US-AriaNeural")

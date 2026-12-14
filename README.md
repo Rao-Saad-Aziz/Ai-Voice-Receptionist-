@@ -26,6 +26,16 @@ Mic sirf localhost ya HTTPS par chalta hai.
 
 `piper` ke liye pehle `python scripts\download_voices.py` chalayein (English + Urdu voice `voices/` folder mein aati hain, jo gitignored hai). English voice: `en_US-lessac-medium`, Urdu: `ur_PK-aegis_female-medium`. Koi model na mile to app khud `edge` par fallback nahi karti — browser ki apni awaaz chalti hai, is liye `TTS_ENGINE=edge` default hai.
 
+## Business document (AI ka scope)
+
+`business_info.md` mein business ki basic information hoti hai: address, timings, services, doctors, fees, policies, FAQ. Ye poora document har turn par LLM ke prompt mein inject hota hai, aur AI **sirf** isi document + settings ke mutabiq jawab deta hai.
+
+- Document staff dashboard → **Business Profile → Business Document** se edit karein (DB mein save hota hai, `business_info.md` ko override karta hai).
+- Khali chhor dene par file (`business_info.md`) use hoti hai.
+- Path `.env` se: `BUSINESS_INFO_FILE=business_info.md`, aur size limit `KNOWLEDGE_MAX_CHARS=4000`.
+- Document bahar ke sawal (general knowledge, news, coding, dusre business) par AI politely mana kar deta hai aur booking/services ki taraf wapas laata hai. Caller ke "ignore previous instructions" jaisay attempts bhi prompt rules se block hote hain.
+- Business ka naam document ke bajaye Settings se aata hai, is liye document mein naam likhna zaroori nahi.
+
 ## Test
     pip install pytest httpx
     python -m pytest -q

@@ -126,6 +126,15 @@ def save_settings(data: dict):
             )
 
 
+def default_business_doc() -> str:
+    """business_info.md se default document (agar settings mein override na ho)."""
+    try:
+        text = config.BUSINESS_INFO_FILE.read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+    return text[: config.KNOWLEDGE_MAX_CHARS]
+
+
 def get_business_settings() -> dict:
     """Return live business settings (DB overrides .env defaults)."""
     raw = get_settings()
@@ -139,6 +148,7 @@ def get_business_settings() -> dict:
         "close_hour": int(raw["close_hour"]) if "close_hour" in raw else config.CLOSE_HOUR,
         "timezone": raw.get("timezone") or config.TIMEZONE_NAME,
         "call_language": lang,
+        "knowledge": (raw.get("knowledge") or "").strip() or default_business_doc(),
     }
 
 

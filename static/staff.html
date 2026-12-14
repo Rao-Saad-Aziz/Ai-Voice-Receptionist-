@@ -413,6 +413,13 @@
     resize: vertical;
   }
 
+  .form-field textarea.doc-input {
+    min-height: 260px;
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+
   .form-field input:focus,
   .form-field select:focus,
   .form-field textarea:focus {
@@ -557,8 +564,7 @@
           <label for="set-services">Services</label>
           <textarea id="set-services" maxlength="500" required placeholder="e.g. general checkup, dental, skin consultation"></textarea>
           <span class="form-hint">Comma-separated list of services offered by your business.</span>
-        </div>
-        <div class="form-field">
+        </div>        <div class="form-field">
           <label for="set-open">Opening Hour</label>
           <select id="set-open" required></select>
         </div>
@@ -576,6 +582,11 @@
             <option value="en">English (en)</option>
             <option value="ur">Urdu (ur)</option>
           </select>
+        </div>
+        <div class="form-field full">
+          <label for="set-knowledge">Business Document</label>
+          <textarea id="set-knowledge" class="doc-input" maxlength="4000" rows="12" placeholder="Business ki basic info: address, timings, fees, doctors, policies, FAQ..."></textarea>
+          <span class="form-hint">AI sirf is document aur upar ki settings se jawab deta hai. Jo cheez yahan nahi, us par "staff confirm karega" kehta hai. Markdown allowed.</span>
         </div>
       </div>
       <div class="form-footer">
@@ -751,6 +762,7 @@ async function loadSettings() {
   }
   tzSel.value = data.timezone || "Asia/Karachi";
   $("set-lang").value = data.call_language || "en";
+  $("set-knowledge").value = data.knowledge || "";
   $("page-sub").textContent = `${data.business_name} · Open ${formatHour(data.open_hour)}–${formatHour(data.close_hour)} (${data.timezone}) · ${(data.call_language || "en").toUpperCase()}`;
 }
 
@@ -782,6 +794,7 @@ $("settings-form").addEventListener("submit", async (e) => {
         close_hour: closeHour,
         timezone: $("set-tz").value,
         call_language: $("set-lang").value,
+        knowledge: $("set-knowledge").value,
       }),
     });
     if (!res) return;
