@@ -12,6 +12,10 @@ from . import config
 _local = threading.local()
 _pg = None
 
+
+class DatabaseNotConfigured(RuntimeError):
+    """Postgres is required for the Vercel deployment."""
+
 SQLITE_SCHEMA = """
 CREATE TABLE IF NOT EXISTS calls (
     id TEXT PRIMARY KEY, started_at TEXT, ended_at TEXT,
@@ -123,6 +127,8 @@ def connect():
     costs ~100-300 ms per request. Each thread keeps its own connection, so a
     commit stays cheap on both backends.
     """
+    if config.ON_VERCEL and not using_postgres():
+        raise DatabaseNotConfigured("Set DATABASE_URL to the Supabase Postgres connection string.")
     if using_postgres():
         conn = _pg_conn()
         try:

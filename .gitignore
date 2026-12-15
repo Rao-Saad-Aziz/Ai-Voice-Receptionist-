@@ -1,4 +1,7 @@
 .env
+.env.*
+!.env.example
+.vercel/
 __pycache__/
 *.py[cod]
 *.db
@@ -14,4 +17,4 @@ voices/
 .idea/
 .vscode/
 # Streamlit secrets
-.streamlit/secrets.toml.example
+.streamlit/secrets.toml

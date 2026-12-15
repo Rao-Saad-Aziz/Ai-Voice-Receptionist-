@@ -6,32 +6,42 @@ import secrets
 import time
 import uuid
 from datetime import datetime
-from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 
 from fastapi import Depends, FastAPI, File, HTTPException, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from . import ai, config, db, dialog
 
-STATIC = Path(__file__).resolve().parent.parent / "static"
-MAX_AUDIO = 5 * 1024 * 1024
+STATIC = config.ROOT / "static"
+TEMPLATES = config.ROOT / "templates"
+# Leave room for the multipart envelope under Vercel's 4.5 MB request limit.
+MAX_AUDIO = (4 if config.ON_VERCEL else 5) * 1024 * 1024
 SESSION_COOKIE = "voicedesk_session"
 SESSION_TTL = 86400
 # HTML pages always revalidate so CSS/JS updates show up at once (no stale page).
 HTML_HEADERS = {"Cache-Control": "no-cache, must-revalidate"}
 log = logging.getLogger("voicedesk")
 
-db.init()
+# Supabase already holds the production schema. Vercel build workers may
+# inspect the app, so keep schema initialization out of that import.
+if not config.ON_VERCEL:
+    db.init()
 app = FastAPI(title="Cortex VoiceDesk")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 security = HTTPBasic(auto_error=False)
 ALL_TIMEZONES = sorted(available_timezones())
+
+
+@app.exception_handler(db.DatabaseNotConfigured)
+async def database_not_configured(request: Request, exc: db.DatabaseNotConfigured):
+    log.error("%s", exc)
+    return JSONResponse({"detail": "The call database is not configured."}, status_code=503)
 
 
 class TextTurn(BaseModel):
@@ -116,6 +126,18 @@ def _make_session_token() -> str:
     return f"{exp}.{sig}"
 
 
+def _set_session_cookie(request: Request, response: Response) -> None:
+    response.set_cookie(
+        key=SESSION_COOKIE,
+        value=_make_session_token(),
+        httponly=True,
+        secure=config.ON_VERCEL or request.url.scheme == "https",
+        samesite="lax",
+        max_age=SESSION_TTL,
+        path="/",
+    )
+
+
 def _verify_session_token(token: str | None) -> bool:
     if not token or not db.staff_secret_version() or "." not in token:
         return False
@@ -172,7 +194,7 @@ async def respond(call_id, heard):
 
 @app.get("/")
 def home():
-    return FileResponse(STATIC / "index.html", headers=HTML_HEADERS)
+    return FileResponse(TEMPLATES / "index.html", headers=HTML_HEADERS)
 
 
 @app.post("/api/call/start")
@@ -221,21 +243,14 @@ def end_call(call_id: str):
 def staff_login_page(request: Request):
     if _verify_session_token(request.cookies.get(SESSION_COOKIE)):
         return RedirectResponse("/staff", status_code=302)
-    return FileResponse(STATIC / "login.html", headers=HTML_HEADERS)
+    return FileResponse(TEMPLATES / "login.html", headers=HTML_HEADERS)
 
 
 @app.post("/api/staff/login")
-def staff_login(body: LoginRequest, response: Response):
+def staff_login(body: LoginRequest, request: Request, response: Response):
     if not _verify_credentials(body.username.strip(), body.password):
         raise HTTPException(401, "Invalid username or password")
-    response.set_cookie(
-        key=SESSION_COOKIE,
-        value=_make_session_token(),
-        httponly=True,
-        samesite="lax",
-        max_age=SESSION_TTL,
-        path="/",
-    )
+    _set_session_cookie(request, response)
     return {"ok": True}
 
 
@@ -249,7 +264,7 @@ def staff_logout(response: Response):
 def staff_page(request: Request):
     if not _verify_session_token(request.cookies.get(SESSION_COOKIE)):
         return RedirectResponse("/staff/login", status_code=302)
-    return FileResponse(STATIC / "staff.html", headers=HTML_HEADERS)
+    return FileResponse(TEMPLATES / "staff.html", headers=HTML_HEADERS)
 
 
 @app.get("/api/settings", dependencies=[Depends(staff_only)])
@@ -264,18 +279,11 @@ def update_business_settings(body: BusinessSettings):
 
 
 @app.put("/api/staff/password", dependencies=[Depends(staff_only)])
-def change_staff_password(body: ChangePasswordRequest, response: Response):
+def change_staff_password(body: ChangePasswordRequest, request: Request, response: Response):
     if not _verify_credentials("staff", body.current_password):
         raise HTTPException(400, "Current password is incorrect")
     db.save_settings({"staff_password_hash": db.hash_password(body.new_password)})
-    response.set_cookie(
-        key=SESSION_COOKIE,
-        value=_make_session_token(),
-        httponly=True,
-        samesite="lax",
-        max_age=SESSION_TTL,
-        path="/",
-    )
+    _set_session_cookie(request, response)
     return {"ok": True}
 
 

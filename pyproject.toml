@@ -1,0 +1,16 @@
+[project]
+name = "cortex-voicedesk"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi",
+    "python-multipart",
+    "python-dotenv",
+    "groq",
+    "edge-tts",
+    "psycopg[binary]",
+    "tzdata",
+]
+
+[tool.vercel]
+entrypoint = "app.main:app"

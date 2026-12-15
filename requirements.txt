@@ -1,3 +1,5 @@
+# Local development and Streamlit Community Cloud.
+# Vercel installs the lean runtime dependencies from pyproject.toml.
 fastapi
 uvicorn[standard]
 python-multipart

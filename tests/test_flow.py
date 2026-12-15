@@ -53,6 +53,7 @@ def test_booking_flow(monkeypatch):
 def test_panel_and_assets():
     client = TestClient(main.app)
     assert client.get("/static/style.css").status_code == 200
+    assert client.get("/static/staff.html").status_code == 404
     r = client.get("/staff", follow_redirects=False)
     assert r.status_code == 302 and r.headers["location"] == "/staff/login"
     assert "Staff Panel Login" in client.get("/staff/login").text
@@ -73,6 +74,15 @@ def test_panel_and_assets():
     assert "Staff Panel Login" in client.get("/staff/login", auth=("staff", "pw")).text
     assert client.get("/staff", auth=("staff", "pw"), follow_redirects=False).status_code == 302
     assert client.get(f"/api/calls/{cid}", auth=("staff", "pw")).json()["messages"][0]["role"] == "assistant"
+
+
+def test_vercel_requires_postgres_for_calls(monkeypatch):
+    from app import config
+
+    monkeypatch.setattr(config, "ON_VERCEL", True)
+    client = TestClient(main.app, base_url="https://testserver")
+    assert client.get("/").status_code == 200
+    assert client.post("/api/call/start").status_code == 503
 
 
 def test_business_settings_update(monkeypatch):

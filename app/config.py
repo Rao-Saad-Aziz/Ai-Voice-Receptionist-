@@ -7,6 +7,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 ROOT = Path(__file__).resolve().parent.parent
+ON_VERCEL = os.getenv("VERCEL") == "1"
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 LLM_MODEL = os.getenv("LLM_MODEL", "openai/gpt-oss-20b")
@@ -23,7 +24,7 @@ DB_PATH = os.getenv("DB_PATH", "voicedesk.db")
 DATABASE_URL = (os.getenv("DATABASE_URL") or os.getenv("SUPABASE_DB_URL") or "").strip()
 if DATABASE_URL.startswith("postgres://"):
     DATABASE_URL = "postgresql://" + DATABASE_URL[len("postgres://"):]
-if "supabase.co" in DATABASE_URL and "sslmode=" not in DATABASE_URL:
+if ("supabase.co" in DATABASE_URL or "pooler.supabase.com" in DATABASE_URL) and "sslmode=" not in DATABASE_URL:
     DATABASE_URL += ("&" if "?" in DATABASE_URL else "?") + "sslmode=require"
 if DATABASE_URL and not DATABASE_URL.startswith("postgresql://"):
     raise RuntimeError(

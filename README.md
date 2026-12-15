@@ -1,6 +1,42 @@
 # Cortex VoiceDesk (free version)
 
-AI voice receptionist. The browser is the phone instead of Twilio.
+AI voice receptionist with browser calls, appointment booking, and a staff dashboard.
+
+## Deploy to Vercel with Supabase
+
+1. In Vercel, import this GitHub repository. Use the **FastAPI** framework preset,
+   the repository root, and the default install and build commands. Vercel
+   loads `app.main:app` and installs the runtime dependencies from `pyproject.toml`.
+2. Under **Settings → Environment Variables**, add these to **Production**.
+
+   | Variable | Value |
+   | --- | --- |
+   | `DATABASE_URL` | Supabase Postgres **Transaction pooler** URI (port 6543) from **Connect** in Supabase. Use the database password and `sslmode=require`. The Session pooler URI also works. |
+   | `GROQ_API_KEY` | Groq API key for transcription and conversation. |
+   | `STAFF_PASSWORD` | Strong staff password when the database has no saved staff password hash. Username is `staff`. |
+
+   The database URL is a server-side credential. Preview deployments need their
+   own environment variables if they should support calls. Use a separate test
+   database for previews that will create calls or bookings.
+3. Deploy and open `/` for the receptionist and `/staff` for the dashboard.
+   Verify a test call and check that it appears in the dashboard.
+
+The Vercel app uses your existing Supabase tables. For a new, empty database,
+configure its URL locally and run `python -c "from app import db; db.init()"`
+once. This creates missing tables while preserving existing rows.
+
+Vercel uses online voice synthesis (the default `TTS_ENGINE=edge`) and accepts
+recordings up to 4 MiB. The browser microphone needs HTTPS or localhost.
+
+## Project layout
+
+| Path | Contents |
+| --- | --- |
+| `app/` | FastAPI routes, AI, bookings, and database logic |
+| `templates/`, `static/` | Browser pages and public styles |
+| `streamlit_app.py`, `pages/` | Optional Streamlit interface |
+| `scripts/`, `tests/` | Local tools and automated tests |
+| `docs/` | Historical project and benchmark notes |
 
 ## Run
     python -m venv venv
@@ -42,7 +78,7 @@ The microphone only works on localhost or HTTPS.
 
 Notes for the Streamlit version:
 
-- **Storage:** the Cloud disk is ephemeral, so SQLite data is lost on every reboot. Point `DATABASE_URL` at Supabase (see the section above) to keep calls, bookings and settings.
+- **Storage:** the Cloud disk is ephemeral, so SQLite data is lost on every reboot. Point `DATABASE_URL` at Supabase to keep calls, bookings and settings.
 - **Microphone:** `st.audio_input` records one answer at a time (record → stop → send), so the call is turn based and each turn is a little slower than the browser page. Text input works too.
 - **TTS:** `edge` is the default and needs nothing. If you set `piper`, the models in `voices/` are gitignored and missing on the Cloud; the app then falls back to `edge` automatically (a warning is logged).
 - **Sleep:** a Community Cloud app sleeps after 12 hours without visitors; the next visit wakes it (the first load is slower). Supabase free projects pause after 7 days of inactivity — resume them from the dashboard.
